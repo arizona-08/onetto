@@ -70,6 +70,12 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
     return sum + (unitPrice * quantity * taxRate) / 100;
   }, 0);
   const totalTTC = totalHT + totalTVA;
+  const deposit = document.contractStageInvoice?.kind === "DEPOSIT" ? document.contractStageInvoice : null;
+  const depositStages = deposit?.plan?.stages.filter((stage) => stage.kind === "DEPOSIT") ?? [];
+  const depositNumber = depositStages.findIndex((stage) => stage.sequence === deposit?.sequence) + 1;
+  const depositLabel = deposit && depositNumber > 0 && Number.isFinite(deposit.percentage)
+    ? `Facture d’acompte n° ${depositNumber}/${depositStages.length} — ${deposit.percentage} %`
+    : "Facture d’acompte";
 
   return (
     <>
@@ -89,7 +95,7 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
                 {isInvoice ? "FACTURE" : "DEVIS"}
               </h1>
               <p className="mt-1 break-all text-sm font-medium text-ui-secondary">N° {document.documentNumber}</p>
-              {document.contractStageInvoice && <p className="mt-1 text-xs font-semibold text-ui-primary">{document.contractStageInvoice.kind === "DEPOSIT" ? "Facture d’acompte" : "Facture de solde"}</p>}
+              {document.contractStageInvoice && <p className="mt-1 text-xs font-semibold text-ui-primary">{deposit ? depositLabel : "Facture de solde"}</p>}
             </div>
           </div>
 
@@ -238,6 +244,25 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
             </table>
           </div>
 
+          {deposit && (
+            <section className="mt-6 rounded-ui-control bg-ui-subtle px-4 py-3 text-[11px] text-ui-secondary">
+              <dl className="space-y-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <dt>Référence du devis</dt>
+                  <dd className="font-medium text-ui-text">{deposit.plan?.estimate?.documentNumber ?? "Non disponible"}</dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <dt>Montant total du devis TTC</dt>
+                  <dd className="font-medium text-ui-text">{typeof deposit.plan?.totalAmountInCents === "number" ? currency(deposit.plan.totalAmountInCents / 100) : "Non disponible"}</dd>
+                </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <dt>{depositNumber > 0 && Number.isFinite(deposit.percentage) ? `Acompte n° ${depositNumber} — ${deposit.percentage} %` : "Acompte"}</dt>
+                  <dd className="font-medium text-ui-text">{typeof deposit.amountInCents === "number" ? currency(deposit.amountInCents / 100) : "Non disponible"}</dd>
+                </div>
+              </dl>
+            </section>
+          )}
+
           <div className="mt-6 flex justify-end">
             <div className="w-full max-w-60 space-y-2 bg-ui-subtle p-3 text-xs">
               <div className="flex items-center justify-between gap-4 text-ui-secondary">
@@ -251,7 +276,7 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
               </div>
 
               <div className="flex items-center justify-between gap-4 border-t border-ui-border pt-2 font-semibold text-ui-text">
-                <p>TOTAL TTC :</p>
+                <p>{deposit ? "TOTAL DE L’ACOMPTE TTC :" : "TOTAL TTC :"}</p>
                 <p>{currency(totalTTC)}</p>
               </div>
             </div>

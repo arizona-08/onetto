@@ -109,6 +109,10 @@ describe('FacturXService buyer address', () => {
     expect(result.type_code).toBe(386);
     expect(result.process_control.business_process_type).toBe('S1');
     expect(result.sales_order_reference).toBe('DEV-2026-0001');
+    expect(result.totals).toMatchObject({
+      total_with_vat: '120.00',
+      amount_due_for_payment: '120.00',
+    });
   });
 
   it.each([

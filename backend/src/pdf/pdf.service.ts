@@ -38,6 +38,7 @@ type InvoicePdfData = {
     kind: 'DEPOSIT' | 'BALANCE';
     sequence: number;
     percentage: number;
+    amountInCents: number;
     plan: {
       totalAmountInCents: number;
       estimate: {
@@ -47,6 +48,7 @@ type InvoicePdfData = {
       };
       stages: Array<{
         kind: 'DEPOSIT' | 'BALANCE';
+        sequence: number;
         invoice: {
           documentNumber: string | null;
           totalPrice: number;
@@ -150,6 +152,12 @@ export class PdfService {
 
       const isInvoice = data.type === 'INVOICE';
       const stage = data.contractStageInvoice;
+      const deposit = stage?.kind === 'DEPOSIT' ? stage : null;
+      const depositStages =
+        deposit?.plan.stages.filter((item) => item.kind === 'DEPOSIT') ?? [];
+      const depositNumber =
+        depositStages.findIndex((item) => item.sequence === deposit?.sequence) +
+        1;
       const isFinal = stage?.kind === 'BALANCE';
       const title = isInvoice ? 'FACTURE' : 'DEVIS';
       const displayedServices = isFinal
@@ -175,10 +183,12 @@ export class PdfService {
         partyTop = Math.max(partyTop, 44 + logoWidth * aspectRatio + 30);
       } else {
         pdf
-          .fillColor(primary)
+          .roundedRect(42, 44, 112, 36, 9)
+          .fill(primary)
+          .fillColor('#FFFFFF')
           .font('Helvetica-Bold')
-          .fontSize(12)
-          .text('Onetto', 42, 55);
+          .fontSize(21)
+          .text('Onetto', 49, 49, { width: 98 });
       }
       pdf
         .fillColor(text)
@@ -194,16 +204,31 @@ export class PdfService {
           align: 'right',
         });
       if (stage) {
+        const depositTitle =
+          deposit && depositNumber > 0 && Number.isFinite(deposit.percentage)
+            ? `Facture d’acompte n° ${depositNumber}/${depositStages.length} — ${deposit.percentage} %`
+            : 'Facture d’acompte';
         pdf
           .fillColor(primary)
           .font('Helvetica-Bold')
           .fontSize(9)
-          .text(
-            `${stage.kind === 'DEPOSIT' ? `Acompte ${stage.sequence} · ${stage.percentage} %` : 'Solde'} du devis ${stage.plan.estimate.documentNumber ?? ''}`,
-            275,
-            111,
-            { width: 278, align: 'right' },
-          );
+          .text(deposit ? depositTitle : 'Facture de solde', 275, 111, {
+            width: 278,
+            align: 'right',
+          });
+        if (stage.kind === 'BALANCE') {
+          pdf
+            .fillColor(muted)
+            .font('Helvetica')
+            .fontSize(7)
+            .text(
+              `Solde du devis ${stage.plan.estimate.documentNumber ?? ''}`,
+              275,
+              124,
+              { width: 278, align: 'right' },
+            );
+        }
+        partyTop = Math.max(partyTop, 151);
       }
 
       const sellerBottom = this.party(
@@ -326,7 +351,44 @@ export class PdfService {
           .stroke();
         y += rowHeight;
       }
-      let boxY = y + 20;
+      const depositRows = deposit
+        ? [
+            [
+              'Référence du devis',
+              deposit.plan.estimate.documentNumber || 'Non disponible',
+            ],
+            [
+              'Montant total du devis TTC',
+              typeof deposit.plan.totalAmountInCents === 'number'
+                ? currency(deposit.plan.totalAmountInCents / 100)
+                : 'Non disponible',
+            ],
+            [
+              depositNumber > 0 && Number.isFinite(deposit.percentage)
+                ? `Acompte n° ${depositNumber} — ${deposit.percentage} %`
+                : 'Acompte',
+              typeof deposit.amountInCents === 'number'
+                ? currency(deposit.amountInCents / 100)
+                : 'Non disponible',
+            ],
+          ]
+        : [];
+      const depositRowHeights = depositRows.map(([label, value]) => {
+        const labelHeight = pdf
+          .font('Helvetica')
+          .fontSize(8)
+          .heightOfString(label, { width: 280 });
+        const valueHeight = pdf
+          .font('Helvetica-Bold')
+          .fontSize(8)
+          .heightOfString(value, { width: 191 });
+        return Math.max(18, labelHeight, valueHeight) + 4;
+      });
+      const depositHeight = depositRows.length
+        ? 24 + depositRowHeights.reduce((sum, height) => sum + height, 0)
+        : 0;
+      let depositTop = y + 20;
+      let boxY = depositTop + (depositHeight ? depositHeight + 16 : 0);
       const summaryHeight = isFinal
         ? 270
         : !isInvoice && data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
@@ -334,23 +396,63 @@ export class PdfService {
           : 220;
       if (boxY + summaryHeight > pdf.page.height - 42) {
         pdf.addPage();
-        boxY = 65;
+        depositTop = 65;
+        boxY = depositTop + (depositHeight ? depositHeight + 16 : 0);
+      }
+      if (depositRows.length) {
+        pdf.rect(42, depositTop, 511, depositHeight).fill('#F7F7FC');
+        let rowY = depositTop + 12;
+        depositRows.forEach(([label, value], index) => {
+          pdf
+            .fillColor(muted)
+            .font('Helvetica')
+            .fontSize(8)
+            .text(label, 54, rowY, { width: 280 });
+          pdf
+            .fillColor(text)
+            .font('Helvetica-Bold')
+            .fontSize(8)
+            .text(value, 350, rowY, { width: 191, align: 'right' });
+          rowY += depositRowHeights[index];
+        });
       }
       const vat = displayedGross - displayedNet;
-      pdf.rect(362, boxY, 191, isFinal ? 134 : 100).fill('#F3F4F9');
-      this.total(pdf, boxY + 15, 'Sous-total :', currency(displayedNet), false);
-      this.total(pdf, boxY + 37, 'Total TVA :', currency(vat), false);
       pdf
-        .moveTo(372, boxY + 61)
+        .rect(
+          deposit ? 310 : 362,
+          boxY,
+          deposit ? 243 : 191,
+          isFinal ? 134 : 100,
+        )
+        .fill('#F3F4F9');
+      this.total(
+        pdf,
+        boxY + 15,
+        'Sous-total :',
+        currency(displayedNet),
+        false,
+        Boolean(deposit),
+      );
+      this.total(
+        pdf,
+        boxY + 37,
+        'Total TVA :',
+        currency(vat),
+        false,
+        Boolean(deposit),
+      );
+      pdf
+        .moveTo(deposit ? 320 : 372, boxY + 61)
         .lineTo(543, boxY + 61)
         .strokeColor(border)
         .stroke();
       this.total(
         pdf,
         boxY + 70,
-        'TOTAL TTC :',
+        deposit ? 'TOTAL DE L’ACOMPTE TTC' : 'TOTAL TTC :',
         currency(displayedGross),
         !isFinal,
+        Boolean(deposit),
       );
       if (isFinal) {
         this.total(
@@ -518,12 +620,16 @@ export class PdfService {
     label: string,
     value: string,
     highlighted: boolean,
+    wide = false,
   ) {
     pdf
       .fillColor(highlighted ? text : muted)
       .font(highlighted ? 'Helvetica-Bold' : 'Helvetica')
-      .fontSize(highlighted ? 11 : 9)
-      .text(label, 372, y, { width: 95 })
-      .text(value, 467, y, { width: 76, align: 'right' });
+      .fontSize(highlighted ? (wide ? 9 : 11) : 9)
+      .text(label, wide ? 320 : 372, y, { width: wide ? 150 : 95 })
+      .text(value, wide ? 470 : 467, y, {
+        width: wide ? 73 : 76,
+        align: 'right',
+      });
   }
 }

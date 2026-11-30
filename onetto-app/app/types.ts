@@ -128,10 +128,16 @@ export type Document = {
     kind: "DEPOSIT" | "BALANCE";
     sequence: number;
     percentage: number;
+    amountInCents?: number;
     payment?: { providerPaymentId: string | null } | null;
     plan?: {
       mandateStatus: string;
-      stages: Array<{ kind: "DEPOSIT" | "BALANCE" }>;
+      totalAmountInCents?: number;
+      estimate?: { documentNumber: string | null };
+      stages: Array<{
+        kind: "DEPOSIT" | "BALANCE";
+        sequence?: number;
+      }>;
     };
   } | null;
   invoicePaymentLinks?: Array<{ provider: "GOCARDLESS" | "BRIDGE" }>;
