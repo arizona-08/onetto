@@ -49,6 +49,8 @@ type InvoicePdfData = {
       stages: Array<{
         kind: 'DEPOSIT' | 'BALANCE';
         sequence: number;
+        percentage: number;
+        amountInCents: number;
         invoice: {
           documentNumber: string | null;
           totalPrice: number;
@@ -153,11 +155,21 @@ export class PdfService {
       const isInvoice = data.type === 'INVOICE';
       const stage = data.contractStageInvoice;
       const deposit = stage?.kind === 'DEPOSIT' ? stage : null;
-      const depositStages =
-        deposit?.plan.stages.filter((item) => item.kind === 'DEPOSIT') ?? [];
+      const contractStages =
+        stage?.plan.stages.slice().sort((a, b) => a.sequence - b.sequence) ??
+        [];
+      const depositStages = contractStages.filter(
+        (item) => item.kind === 'DEPOSIT',
+      );
       const depositNumber =
         depositStages.findIndex((item) => item.sequence === deposit?.sequence) +
         1;
+      const displayedContractStages: Array<{
+        kind: 'DEPOSIT' | 'BALANCE';
+        sequence: number;
+        percentage: number;
+        amountInCents: number;
+      }> = contractStages.length ? contractStages : stage ? [stage] : [];
       const isFinal = stage?.kind === 'BALANCE';
       const title = isInvoice ? 'FACTURE' : 'DEVIS';
       const displayedServices = isFinal
@@ -351,29 +363,41 @@ export class PdfService {
           .stroke();
         y += rowHeight;
       }
-      const depositRows = deposit
+      const contractRows = stage
         ? [
             [
               'Référence du devis',
-              deposit.plan.estimate.documentNumber || 'Non disponible',
+              stage.plan.estimate.documentNumber || 'Non disponible',
             ],
             [
               'Montant total du devis TTC',
-              typeof deposit.plan.totalAmountInCents === 'number'
-                ? currency(deposit.plan.totalAmountInCents / 100)
+              typeof stage.plan.totalAmountInCents === 'number'
+                ? currency(stage.plan.totalAmountInCents / 100)
                 : 'Non disponible',
             ],
-            [
-              depositNumber > 0 && Number.isFinite(deposit.percentage)
-                ? `Acompte n° ${depositNumber} — ${deposit.percentage} %`
-                : 'Acompte',
-              typeof deposit.amountInCents === 'number'
-                ? currency(deposit.amountInCents / 100)
-                : 'Non disponible',
-            ],
+            ...displayedContractStages.map((item) => {
+              const number =
+                depositStages.findIndex(
+                  (depositStage) => depositStage.sequence === item.sequence,
+                ) + 1;
+              const label =
+                item.kind === 'BALANCE'
+                  ? Number.isFinite(item.percentage)
+                    ? `Solde — ${item.percentage} %`
+                    : 'Solde'
+                  : number > 0 && Number.isFinite(item.percentage)
+                    ? `Acompte n° ${number} — ${item.percentage} %`
+                    : 'Acompte';
+              return [
+                label,
+                typeof item.amountInCents === 'number'
+                  ? currency(item.amountInCents / 100)
+                  : 'Non disponible',
+              ];
+            }),
           ]
         : [];
-      const depositRowHeights = depositRows.map(([label, value]) => {
+      const contractRowHeights = contractRows.map(([label, value]) => {
         const labelHeight = pdf
           .font('Helvetica')
           .fontSize(8)
@@ -384,11 +408,11 @@ export class PdfService {
           .heightOfString(value, { width: 191 });
         return Math.max(18, labelHeight, valueHeight) + 4;
       });
-      const depositHeight = depositRows.length
-        ? 24 + depositRowHeights.reduce((sum, height) => sum + height, 0)
+      const contractHeight = contractRows.length
+        ? 24 + contractRowHeights.reduce((sum, height) => sum + height, 0)
         : 0;
-      let depositTop = y + 20;
-      let boxY = depositTop + (depositHeight ? depositHeight + 16 : 0);
+      let contractTop = y + 20;
+      let boxY = contractTop + (contractHeight ? contractHeight + 16 : 0);
       const summaryHeight = isFinal
         ? 270
         : !isInvoice && data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
@@ -396,13 +420,13 @@ export class PdfService {
           : 220;
       if (boxY + summaryHeight > pdf.page.height - 42) {
         pdf.addPage();
-        depositTop = 65;
-        boxY = depositTop + (depositHeight ? depositHeight + 16 : 0);
+        contractTop = 65;
+        boxY = contractTop + (contractHeight ? contractHeight + 16 : 0);
       }
-      if (depositRows.length) {
-        pdf.rect(42, depositTop, 511, depositHeight).fill('#F7F7FC');
-        let rowY = depositTop + 12;
-        depositRows.forEach(([label, value], index) => {
+      if (contractRows.length) {
+        pdf.rect(42, contractTop, 511, contractHeight).fill('#F7F7FC');
+        let rowY = contractTop + 12;
+        contractRows.forEach(([label, value], index) => {
           pdf
             .fillColor(muted)
             .font('Helvetica')
@@ -413,7 +437,7 @@ export class PdfService {
             .font('Helvetica-Bold')
             .fontSize(8)
             .text(value, 350, rowY, { width: 191, align: 'right' });
-          rowY += depositRowHeights[index];
+          rowY += contractRowHeights[index];
         });
       }
       const vat = displayedGross - displayedNet;

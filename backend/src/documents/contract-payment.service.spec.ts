@@ -1,4 +1,5 @@
 import { ContractPaymentService } from './contract-payment.service';
+import { BadRequestException } from '@nestjs/common';
 
 jest.mock('src/Adapters/PaymentAdapters/gocardless/gocardless-oauth.service', () => ({
   GoCardlessOAuthService: class {},
@@ -51,7 +52,8 @@ describe('ContractPaymentService mandate authorisation', () => {
   };
   const oauth = { getClientForCompany: jest.fn() };
   const config = { get: jest.fn(() => 'https://example.com/return') };
-  const service = new ContractPaymentService(prisma as never, oauth as never, config as never, {} as never, {} as never, {} as never);
+  const documents = { sendDocumentToClient: jest.fn() };
+  const service = new ContractPaymentService(prisma as never, oauth as never, config as never, {} as never, {} as never, {} as never, documents as never);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -162,6 +164,24 @@ describe('ContractPaymentService mandate authorisation', () => {
       });
     });
 
+    it('checks a draft before sending it but still blocks charging an unsent invoice', async () => {
+      prisma.contractPaymentStage.findUnique.mockResolvedValue({
+        id: 'stage-1', kind: 'DEPOSIT', sequence: 1, amountInCents: 3000, cancelledAt: null, payment: null,
+        invoice: { id: 'invoice-1', companyId: 'company-1', invoiceStatus: 'DRAFT', totalPrice: 30 },
+        plan: {
+          ...plan, acceptedAt: new Date(), providerMandateId: 'MD1', mandateStatus: 'ACTIVE',
+          estimate: { companyId: 'company-1', estimateStatus: 'ACCEPTED', company: { ownerId: 'user-1', status: 'ACTIVE', companyUsers: [] } },
+          stages: [],
+        },
+      });
+      client.mandates.find.mockResolvedValue({ status: 'active', next_possible_charge_date: '2099-01-10' });
+      await expect(service.getStagePaymentPreview('stage-1', { id: 'user-1' } as never, true))
+        .resolves.toMatchObject({ chargeDate: '2099-01-10' });
+      await expect(service.getStagePaymentPreview('stage-1', { id: 'user-1' } as never))
+        .rejects.toThrow('facture');
+      expect(client.payments.create).not.toHaveBeenCalled();
+    });
+
     it.each(['pending_submission', 'submitted', 'active'])(
       'creates a payment for a %s mandate using the provider charge date',
       async (status) => {
@@ -246,6 +266,81 @@ describe('ContractPaymentService mandate authorisation', () => {
       prisma.contractStagePayment.findUnique.mockResolvedValue({ id: 'payment-1' });
       await expect(service.triggerStagePayment('stage-1', { id: 'user-1' } as never, false)).rejects.toThrow();
       expect(client.payments.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('issue and charge in one action', () => {
+    let prepareSpy: jest.SpyInstance;
+    let previewSpy: jest.SpyInstance;
+    let paymentSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      prepareSpy = jest.spyOn(service, 'prepareStageInvoice').mockResolvedValue({ invoiceId: 'invoice-1', alreadyPrepared: false });
+      previewSpy = jest.spyOn(service, 'getStagePaymentPreview').mockResolvedValue({
+        clientName: 'Alice Client', invoiceNumber: '#FACT-2099-0010', amountInCents: 3000,
+        chargeDate: '2099-01-10', earlierUnpaidInCents: 0,
+        companyId: 'company-1', mandateId: 'MD1', invoiceId: 'invoice-1', stageName: '1er acompte',
+      });
+      paymentSpy = jest.spyOn(service, 'triggerStagePayment').mockResolvedValue({ providerPaymentId: 'PM1', chargeDate: '2099-01-10' });
+      prisma.contractPaymentStage.findUnique.mockResolvedValue({
+        invoice: { id: 'invoice-1', invoiceStatus: 'DRAFT' }, payment: null,
+      });
+      prisma.contractStagePayment.findUnique.mockResolvedValue(null);
+      documents.sendDocumentToClient.mockResolvedValue({ success: true });
+    });
+
+    it('sends the invoice before creating one payment', async () => {
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never))
+        .resolves.toMatchObject({ invoiceId: 'invoice-1', providerPaymentId: 'PM1' });
+      expect(prepareSpy).toHaveBeenCalledWith('stage-1', expect.objectContaining({ id: 'user-1' }), true);
+      expect(previewSpy).toHaveBeenCalledWith('stage-1', expect.objectContaining({ id: 'user-1' }), true);
+      expect(documents.sendDocumentToClient).toHaveBeenCalledWith('invoice-1', expect.objectContaining({ id: 'user-1' }));
+      expect(paymentSpy).toHaveBeenCalledWith('stage-1', expect.objectContaining({ id: 'user-1' }), false);
+      expect(documents.sendDocumentToClient.mock.invocationCallOrder[0])
+        .toBeLessThan(paymentSpy.mock.invocationCallOrder[0]);
+    });
+
+    it('resumes an already sent invoice without sending it again', async () => {
+      prisma.contractPaymentStage.findUnique.mockResolvedValue({
+        invoice: { id: 'invoice-1', invoiceStatus: 'PENDING' }, payment: null,
+      });
+      await service.issueAndChargeStage('stage-1', { id: 'user-1' } as never);
+      expect(documents.sendDocumentToClient).not.toHaveBeenCalled();
+      expect(paymentSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send or charge again when the stage already has a payment', async () => {
+      prisma.contractPaymentStage.findUnique.mockResolvedValue({
+        invoice: { id: 'invoice-1', invoiceStatus: 'PAYMENT_IN_PROGRESS' },
+        payment: { providerPaymentId: 'PM1' },
+      });
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never))
+        .resolves.toMatchObject({ alreadyStarted: true, providerPaymentId: 'PM1' });
+      expect(documents.sendDocumentToClient).not.toHaveBeenCalled();
+      expect(paymentSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not send an invoice when the mandate is invalid or an earlier deposit is unpaid', async () => {
+      previewSpy.mockRejectedValueOnce(new BadRequestException('Mandat invalide'));
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never)).rejects.toThrow('Mandat invalide');
+      previewSpy.mockResolvedValueOnce({ earlierUnpaidInCents: 1000 });
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never)).rejects.toThrow('acomptes précédents');
+      expect(documents.sendDocumentToClient).not.toHaveBeenCalled();
+      expect(paymentSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not charge when sending fails', async () => {
+      documents.sendDocumentToClient.mockRejectedValue(new Error('mail failed'));
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never)).rejects.toThrow('mail failed');
+      expect(paymentSpy).not.toHaveBeenCalled();
+    });
+
+    it('recognises a payment recorded during a concurrent request without creating another', async () => {
+      paymentSpy.mockRejectedValue(new BadRequestException('Paiement déjà enregistré'));
+      prisma.contractStagePayment.findUnique.mockResolvedValue({ providerPaymentId: 'PM1' });
+      await expect(service.issueAndChargeStage('stage-1', { id: 'user-1' } as never))
+        .resolves.toMatchObject({ providerPaymentId: 'PM1', alreadyStarted: true });
+      expect(paymentSpy).toHaveBeenCalledTimes(1);
     });
   });
 });

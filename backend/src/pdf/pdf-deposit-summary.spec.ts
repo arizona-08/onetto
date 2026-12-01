@@ -74,10 +74,46 @@ function depositInvoice(sequence: number, count: 1 | 2) {
             kind: 'BALANCE',
             sequence: count + 1,
             percentage: count === 1 ? 75 : 45,
-            amountInCents: 0,
+            amountInCents: count === 1 ? 87480 : 52488,
             invoice: null,
           },
         ],
+      },
+    },
+  };
+}
+
+function balanceInvoice(count: 1 | 2) {
+  const invoice = depositInvoice(1, count);
+  const balanceAmountInCents =
+    116640 -
+    invoice.contractStageInvoice.plan.stages
+      .filter((stage) => stage.kind === 'DEPOSIT')
+      .reduce((sum, stage) => sum + stage.amountInCents, 0);
+  const percentage = count === 1 ? 75 : 45;
+  return {
+    ...invoice,
+    totalPrice: balanceAmountInCents / 100,
+    totalPriceExcludingTax: balanceAmountInCents / 120,
+    contractStageInvoice: {
+      kind: 'BALANCE',
+      sequence: count + 1,
+      percentage,
+      amountInCents: balanceAmountInCents,
+      plan: {
+        ...invoice.contractStageInvoice.plan,
+        estimate: {
+          ...invoice.contractStageInvoice.plan.estimate,
+          services: invoice.services,
+        },
+        stages: invoice.contractStageInvoice.plan.stages.map((stage) =>
+          stage.kind === 'BALANCE'
+            ? { ...stage, amountInCents: balanceAmountInCents }
+            : {
+                ...stage,
+                invoice: { documentNumber: `#FACT-2026-000${stage.sequence}` },
+              },
+        ),
       },
     },
   };
@@ -105,7 +141,20 @@ describe('PdfService deposit presentation', () => {
         );
         expect(labels).toContain('#DEV-2026-0012');
         expect(labels).toContain('1\u202f166,40\u00a0€');
-        expect(labels.some((value) => value.includes(amount))).toBe(true);
+        expect(labels).toContain('Acompte n° 1 — 25 %');
+        expect(labels).toContain('291,60\u00a0€');
+        if (count === 2) {
+          expect(labels).toContain('Acompte n° 2 — 30 %');
+          expect(labels).toContain('349,92\u00a0€');
+        }
+        expect(labels).toContain(`Solde — ${count === 1 ? 75 : 45} %`);
+        expect(labels).toContain(
+          count === 1 ? '874,80\u00a0€' : '524,88\u00a0€',
+        );
+        expect(labels).toContain(`${amount}\u00a0€`);
+        expect(
+          labels.filter((value) => value === 'Acompte n° 1 — 25 %'),
+        ).toHaveLength(1);
         expect(labels).toContain('TOTAL DE L’ACOMPTE TTC');
         expect(
           rectSpy.mock.calls.some(([x, , width]) => x === 42 && width === 511),
@@ -136,42 +185,41 @@ describe('PdfService deposit presentation', () => {
     }
   });
 
-  it('préserve la présentation du solde sans encart d’acompte', async () => {
-    const textSpy = jest.spyOn(PDFDocument.prototype, 'text');
-    try {
-      const invoice = depositInvoice(1, 1);
-      const final = {
-        ...invoice,
-        totalPrice: 874.8,
-        contractStageInvoice: {
-          ...invoice.contractStageInvoice,
-          kind: 'BALANCE',
-          sequence: 2,
-          plan: {
-            ...invoice.contractStageInvoice.plan,
-            estimate: {
-              ...invoice.contractStageInvoice.plan.estimate,
-              services: invoice.services,
-            },
-            stages: [
-              {
-                kind: 'DEPOSIT',
-                sequence: 1,
-                invoice: { documentNumber: '#FACT-2026-0001' },
-              },
-              { kind: 'BALANCE', sequence: 2, invoice: null },
-            ],
-          },
-        },
-      };
-      await service.generate(final as never);
-      const labels = textSpy.mock.calls.map(([value]) => String(value));
-      expect(labels).not.toContain('Référence du devis');
-      expect(labels).toContain('Acomptes encaissés');
-    } finally {
-      textSpy.mockRestore();
-    }
-  });
+  it.each([1, 2] as const)(
+    'rappelle chaque pourcentage et montant sur la facture de solde après %i acompte(s)',
+    async (count) => {
+      const textSpy = jest.spyOn(PDFDocument.prototype, 'text');
+      try {
+        const final = balanceInvoice(count);
+        await service.generate(final as never);
+        const labels = textSpy.mock.calls.map(([value]) => String(value));
+        expect(labels).toContain('Référence du devis');
+        expect(labels).toContain('#DEV-2026-0012');
+        expect(labels).toContain('Montant total du devis TTC');
+        expect(labels).toContain('1\u202f166,40\u00a0€');
+        expect(labels).toContain('Acompte n° 1 — 25 %');
+        expect(labels).toContain('291,60\u00a0€');
+        if (count === 2) {
+          expect(labels).toContain('Acompte n° 2 — 30 %');
+          expect(labels).toContain('349,92\u00a0€');
+        }
+        expect(labels).toContain(
+          `Solde — ${final.contractStageInvoice.percentage} %`,
+        );
+        expect(labels).toContain(
+          new Intl.NumberFormat('fr-FR', {
+            style: 'currency',
+            currency: 'EUR',
+          }).format(final.contractStageInvoice.amountInCents / 100),
+        );
+        expect(labels).toContain('Acomptes encaissés');
+        expect(labels).toContain('Solde à payer');
+        expect(labels).not.toContain('TOTAL DE L’ACOMPTE TTC');
+      } finally {
+        textSpy.mockRestore();
+      }
+    },
+  );
 
   it('indique explicitement les données manquantes sans inventer de pourcentage', async () => {
     const textSpy = jest.spyOn(PDFDocument.prototype, 'text');
@@ -190,6 +238,11 @@ describe('PdfService deposit presentation', () => {
               ...invoice.contractStageInvoice.plan.estimate,
               documentNumber: null,
             },
+            stages: invoice.contractStageInvoice.plan.stages.map((stage) =>
+              stage.kind === 'DEPOSIT'
+                ? { ...stage, percentage: null, amountInCents: null }
+                : stage,
+            ),
           },
         },
       };
@@ -230,7 +283,9 @@ describe('PdfService deposit presentation', () => {
       const result = await service.generate(longInvoice as never);
       expect(result.subarray(0, 4).toString()).toBe('%PDF');
       expect(addPageSpy).toHaveBeenCalled();
-      expect(result.toString('latin1').match(/\/Type \/Page\b/g)?.length).toBeGreaterThan(1);
+      expect(
+        result.toString('latin1').match(/\/Type \/Page\b/g)?.length,
+      ).toBeGreaterThan(1);
       expect(
         rectSpy.mock.calls.some(
           ([x, , width, height]) => x === 42 && width === 511 && height > 90,

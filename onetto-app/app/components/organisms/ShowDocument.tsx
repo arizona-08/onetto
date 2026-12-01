@@ -241,13 +241,20 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   async function prepareStageInvoice(stageId: string) {
     setPreparingStageId(stageId);
-    const response = await apiClient<{ invoiceId: string }>(`api/contracts/stages/${encodeURIComponent(stageId)}/invoice`, { method: "POST" });
+    const response = await apiClient<{ invoiceId: string; providerPaymentId: string; alreadyStarted: boolean }>(
+      `api/contracts/stages/${encodeURIComponent(stageId)}/issue-and-charge`,
+      { method: "POST" },
+    );
     setPreparingStageId(null);
     if (!response.ok) {
-      showToast(typeof response.error?.message === "string" ? response.error.message : "Impossible de préparer la facture du jalon.", "error");
+      showToast(typeof response.error?.message === "string" ? response.error.message : "L’envoi de la facture ou la création du prélèvement a échoué.", "error");
+      router.refresh();
       return;
     }
-    router.push(`/documents/${response.data.invoiceId}`);
+    showToast(response.data.alreadyStarted
+      ? "Le prélèvement de cette facture était déjà créé."
+      : "Facture envoyée et prélèvement programmé auprès de GoCardless.", "success");
+    router.refresh();
   }
 
   async function openStagePayment(stageId: string) {
@@ -707,12 +714,22 @@ function ShowDocument({ document }: ShowDocumentProps) {
                     {stage.invoice.invoiceStatus === "PENDING" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <p className="text-xs text-amber-800">Le client doit autoriser le mandat SEPA avant que le prélèvement puisse être déclenché.</p>
                     )}
+                    {stage.invoice.invoiceStatus === "DRAFT" && stage.invoice.sentAt && (
+                      <p className="text-xs text-amber-800">L’envoi de cette facture doit être vérifié avant de relancer le prélèvement.</p>
+                    )}
+                    {stage.invoice.invoiceStatus === "DRAFT" && !stage.invoice.sentAt && !stage.payment && (
+                      <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
+                        onClick={() => void prepareStageInvoice(stage.id)}
+                        className="block rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
+                        {preparingStageId === stage.id ? "Envoi et prélèvement…" : "Envoyer et déclencher le prélèvement"}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
                     onClick={() => void prepareStageInvoice(stage.id)}
                     className="mt-3 rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
-                    {preparingStageId === stage.id ? "Préparation…" : "Préparer la facture"}
+                    {preparingStageId === stage.id ? "Envoi et prélèvement…" : "Préparer la facture et lancer le prélèvement"}
                   </button>
                 ))}
                 {paymentPreview?.stageId === stage.id && (

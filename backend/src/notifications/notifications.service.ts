@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { AppNotificationType, Prisma } from '@prisma/client';
 import { MailService } from 'src/mail/mail.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import {
+  LIST_PAGE_SIZE,
+  listPage,
+  listPagination,
+  listQuery,
+} from 'src/common/list-pagination';
 
 @Injectable()
 export class NotificationsService {
@@ -68,12 +74,28 @@ export class NotificationsService {
     );
   }
 
-  listForUser(userId: string) {
-    return this.prisma.appNotification.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+  async listForUser(userId: string, search?: string, requestedPage?: string) {
+    const query = listQuery(search);
+    const where: Prisma.AppNotificationWhereInput = {
+      userId,
+      ...(query
+        ? {
+            OR: [
+              { title: { contains: query, mode: 'insensitive' } },
+              { message: { contains: query, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+    const total = await this.prisma.appNotification.count({ where });
+    const pagination = listPagination(total, listPage(requestedPage));
+    const items = await this.prisma.appNotification.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (pagination.page - 1) * LIST_PAGE_SIZE,
+      take: LIST_PAGE_SIZE,
     });
+    return { items, pagination };
   }
   markRead(userId: string, notificationId: string) {
     return this.prisma.appNotification.updateMany({

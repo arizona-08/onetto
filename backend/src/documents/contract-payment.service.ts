@@ -12,6 +12,7 @@ import { SuperPdpEreportingService } from 'src/electronic-invoicing/superpdp-ere
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { SuperPdpB2bService } from 'src/electronic-invoicing/superpdp-b2b.service';
 import { finalizePendingContractAcceptance } from './contract-acceptance';
+import { DocumentService } from './document.service';
 
 @Injectable()
 export class ContractPaymentService {
@@ -22,9 +23,10 @@ export class ContractPaymentService {
     private readonly reporting: SuperPdpEreportingService,
     private readonly notifications: NotificationsService,
     private readonly b2b: SuperPdpB2bService,
+    private readonly documents: DocumentService,
   ) {}
 
-  async prepareStageInvoice(stageId: string, user: User) {
+  async prepareStageInvoice(stageId: string, user: User, requirePaidPrevious = false) {
     return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM "ContractPaymentStage" WHERE id = ${stageId} FOR UPDATE
@@ -55,8 +57,13 @@ export class ContractPaymentService {
       if (!plan.acceptedAt || estimate.estimateStatus !== 'ACCEPTED' || plan.cancelledAt || stage.cancelledAt) {
         throw new BadRequestException('Le contrat n’est pas actif.');
       }
-      if (stage.invoiceId) return { invoiceId: stage.invoiceId, alreadyPrepared: true };
       const earlier = stages.filter((item) => item.sequence < stage.sequence);
+      if (requirePaidPrevious && earlier.some((item) =>
+        !item.invoice || !['PAID', 'PAID_MANUALLY'].includes(item.invoice.invoiceStatus)
+      )) {
+        throw new BadRequestException('Encaissez les acomptes précédents avant de préparer ce prélèvement.');
+      }
+      if (stage.invoiceId) return { invoiceId: stage.invoiceId, alreadyPrepared: true };
       if (earlier.some((item) => !item.invoice || item.invoice.invoiceStatus === 'DRAFT')) {
         throw new BadRequestException('Émettez d’abord les factures des jalons précédents.');
       }
@@ -125,7 +132,46 @@ export class ContractPaymentService {
     });
   }
 
-  async getStagePaymentPreview(stageId: string, user: User) {
+  async issueAndChargeStage(stageId: string, user: User) {
+    const { invoiceId } = await this.prepareStageInvoice(stageId, user, true);
+    const stage = await this.prisma.contractPaymentStage.findUnique({
+      where: { id: stageId },
+      include: { invoice: true, payment: true },
+    });
+    if (!stage?.invoice || stage.invoice.id !== invoiceId) {
+      throw new ConflictException('La facture du jalon doit être vérifiée.');
+    }
+    if (stage.payment) {
+      if (stage.payment.providerPaymentId) {
+        return { invoiceId, providerPaymentId: stage.payment.providerPaymentId, alreadyStarted: true };
+      }
+      throw new ConflictException('Le prélèvement de ce jalon est en cours de vérification.');
+    }
+    if (!['DRAFT', 'PENDING'].includes(stage.invoice.invoiceStatus)) {
+      throw new ConflictException('La facture de ce jalon ne peut plus être prélevée.');
+    }
+
+    // Validate the mandate and charge date before issuing an irreversible invoice.
+    const preview = await this.getStagePaymentPreview(stageId, user, true);
+    if (preview.earlierUnpaidInCents > 0) {
+      throw new BadRequestException('Encaissez les acomptes précédents avant de déclencher ce prélèvement.');
+    }
+    if (stage.invoice.invoiceStatus === 'DRAFT') {
+      await this.documents.sendDocumentToClient(invoiceId, user);
+    }
+    try {
+      const payment = await this.triggerStagePayment(stageId, user, false);
+      return { invoiceId, ...payment, alreadyStarted: false };
+    } catch (error) {
+      const current = await this.prisma.contractStagePayment.findUnique({ where: { stageId } });
+      if (current?.providerPaymentId) {
+        return { invoiceId, providerPaymentId: current.providerPaymentId, alreadyStarted: true };
+      }
+      throw error;
+    }
+  }
+
+  async getStagePaymentPreview(stageId: string, user: User, allowDraft = false) {
     const stage = await this.prisma.contractPaymentStage.findUnique({
       where: { id: stageId },
       include: {
@@ -149,7 +195,7 @@ export class ContractPaymentService {
     if (plan.cancelledAt || stage.cancelledAt || !plan.acceptedAt || estimate.estimateStatus !== 'ACCEPTED') {
       throw new BadRequestException('Le contrat n’est plus actif.');
     }
-    if (!stage.invoice || stage.invoice.invoiceStatus !== 'PENDING' ||
+    if (!stage.invoice || !(allowDraft ? ['DRAFT', 'PENDING'].includes(stage.invoice.invoiceStatus) : stage.invoice.invoiceStatus === 'PENDING') ||
       Math.round(stage.invoice.totalPrice * 100) !== stage.amountInCents ||
       stage.invoice.companyId !== estimate.companyId) {
       throw new BadRequestException('La facture de ce jalon doit être envoyée et correspondre au montant du contrat.');

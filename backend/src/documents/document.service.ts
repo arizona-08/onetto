@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -1364,7 +1365,7 @@ export class DocumentService {
             select: { provider: true },
           },
           contractPaymentPlan: {
-            include: { stages: { include: { payment: true, invoice: { select: { id: true, documentNumber: true, invoiceStatus: true, totalPrice: true } } }, orderBy: { sequence: 'asc' } } },
+            include: { stages: { include: { payment: true, invoice: { select: { id: true, documentNumber: true, invoiceStatus: true, totalPrice: true, sentAt: true } } }, orderBy: { sequence: 'asc' } } },
           },
           contractStageInvoice: {
             include: { plan: { include: { estimate: { include: { services: true } }, stages: { include: { invoice: true } } } } },
@@ -2132,6 +2133,8 @@ export class DocumentService {
     user: User,
     sendData: SendDocumentToClientDto = {},
   ) {
+    let claimedStageInvoice: { id: string; sentAt: Date } | null = null;
+    let mailAttempted = false;
     try {
       const document = await this.getDocumentById(documentId, user, true);
 
@@ -2195,13 +2198,19 @@ export class DocumentService {
           )
         : undefined;
 
-      const issuedAt = contractStage
-        ? document.sentAt ?? (await this.prismaService.document.update({
-            where: { id: document.id },
-            data: { sentAt: new Date() },
-            select: { sentAt: true },
-          })).sentAt
-        : null;
+      let issuedAt: Date | null = null;
+      if (contractStage) {
+        const now = new Date();
+        const claimed = await this.prismaService.document.updateMany({
+          where: { id: document.id, invoiceStatus: 'DRAFT', sentAt: null },
+          data: { sentAt: now },
+        });
+        if (claimed.count !== 1) {
+          throw new ConflictException('L’envoi de cette facture est déjà en cours ou doit être vérifié.');
+        }
+        claimedStageInvoice = { id: document.id, sentAt: now };
+        issuedAt = now;
+      }
 
       const invoicePdf = isInvoice
         ? await this.pdfService.generate({
@@ -2250,6 +2259,7 @@ export class DocumentService {
             documentUrl: documentUrl!,
           });
 
+      mailAttempted = true;
       await this.mailService.sendMail({
         to: document.clientEmail,
         ...mailContent,
@@ -2314,6 +2324,16 @@ export class DocumentService {
         message: 'Document envoyé au client avec succès.',
       };
     } catch (error: unknown) {
+      if (claimedStageInvoice && !mailAttempted) {
+        await this.prismaService.document.updateMany({
+          where: { id: claimedStageInvoice.id, invoiceStatus: 'DRAFT', sentAt: claimedStageInvoice.sentAt },
+          data: { sentAt: null },
+        });
+      }
+      if (claimedStageInvoice && mailAttempted) {
+        console.error('Résultat de l’envoi de la facture de jalon incertain:', error);
+        throw new ConflictException('L’envoi de la facture doit être vérifié avant de relancer le prélèvement.');
+      }
       if (error instanceof HttpException) {
         throw error;
       }

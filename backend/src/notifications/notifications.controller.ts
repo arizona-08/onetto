@@ -3,6 +3,7 @@ import {
   Get,
   Param,
   Put,
+  Query,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -15,9 +16,13 @@ import { NotificationsService } from './notifications.service';
 @Controller('api/notifications')
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
-  @Get() list(@Req() req: ExtendedRequest) {
+  @Get() list(
+    @Req() req: ExtendedRequest,
+    @Query('q') query?: string,
+    @Query('page') page?: string,
+  ) {
     if (!req.user) throw new UnauthorizedException('Non authentifié');
-    return this.notifications.listForUser(req.user.id);
+    return this.notifications.listForUser(req.user.id, query, page);
   }
   @Put(':id/read') markRead(
     @Param('id') id: string,

@@ -15,6 +15,8 @@ import {
 import { useRef, useState } from "react";
 import AcceptEstimateModal from "./AcceptEstimateModal";
 import CompanyLogo from "@/app/components/molecules/CompanyLogo";
+import { useToast } from "@/app/components/context/ToastContext";
+import NegotiationServices from "./NegotiationServices";
 
 type NegociationViewProps = { negociation: PublicNegociation; token: string };
 type NegociationStatus = PublicNegociation["status"];
@@ -23,6 +25,7 @@ export default function NegociationView({
   negociation,
   token,
 }: NegociationViewProps) {
+  const { showToast } = useToast();
   const [message, setMessage] = useState(negociation.message);
   const [status, setStatus] = useState<NegociationStatus>(negociation.status);
   const [showChanges, setShowChanges] = useState(false);
@@ -30,6 +33,7 @@ export default function NegociationView({
   const [isOpeningMandate, setIsOpeningMandate] = useState(false);
   const [showAcceptConfirmation, setShowAcceptConfirmation] = useState(false);
   const acceptButton = useRef<HTMLButtonElement>(null);
+  const changeRequestButton = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState("");
   const [mandateMessage, setMandateMessage] = useState("");
   const { document } = negociation;
@@ -123,6 +127,8 @@ export default function NegociationView({
       return;
     }
     setStatus("RENEGOCIATED");
+    setShowChanges(false);
+    showToast("Votre demande de changements a bien été prise en compte.", "success");
   }
 
   async function openMandate(accepting = false) {
@@ -160,14 +166,14 @@ export default function NegociationView({
   }
 
   return (
-    <main className="min-h-screen bg-ui-background px-4 py-6 text-ui-text sm:px-6 lg:py-10">
+    <main className="min-h-screen bg-ui-background px-3 py-4 text-ui-text sm:px-6 sm:py-6 lg:py-10">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-6 flex flex-col gap-5 rounded-ui-card border border-ui-border bg-ui-surface px-5 py-4 shadow-ui-card sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-ui-control bg-ui-primary text-white">
+        <header className="mb-4 flex min-w-0 flex-col gap-4 rounded-ui-card border border-ui-border bg-ui-surface px-4 py-4 shadow-ui-card sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-ui-control bg-ui-primary text-white">
               <FileText className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="font-title text-lg font-bold tracking-tight">
                 Onetto
               </p>
@@ -178,25 +184,26 @@ export default function NegociationView({
               </p>
             </div>
           </div>
-          <span className="w-fit rounded-full bg-ui-primary-soft px-3 py-1.5 text-xs font-semibold text-ui-primary">
+          <span className="w-fit max-w-full break-words rounded-full bg-ui-primary-soft px-3 py-1.5 text-xs font-semibold text-ui-primary">
             {isInvoice ? "Facture" : "Devis"} {document.documentNumber}
           </span>
         </header>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          <div className="min-w-0 space-y-4 sm:space-y-6">
           <article className="min-w-0 overflow-hidden rounded-ui-card border border-ui-border bg-ui-surface shadow-ui-card">
-            <div className="border-b border-ui-border px-6 py-7 sm:px-9">
-              <div className="flex items-start justify-between gap-6">
-                <div>
-                  <p className="font-title text-4xl font-semibold tracking-tight text-ui-text sm:text-5xl">
+            <div className="border-b border-ui-border px-4 py-6 sm:px-9 sm:py-7">
+              <div className="flex min-w-0 items-start justify-between gap-3 sm:gap-6">
+                <div className="min-w-0">
+                  <p className="font-title text-3xl font-semibold tracking-tight text-ui-text sm:text-5xl">
                     {isInvoice ? "Facture" : "Devis"}
                   </p>
-                  <p className="mt-2 text-sm font-medium text-ui-secondary">
+                  <p className="mt-2 break-words text-sm font-medium text-ui-secondary">
                     n° {document.documentNumber}
                   </p>
                 </div>
                 <CompanyLogo companyId={company.id} updatedAt={company.logoUpdatedAt} className="w-12" />
               </div>
-              <div className="mt-7 grid gap-3 text-sm text-ui-secondary sm:grid-cols-2">
+              <div className="mt-6 grid gap-2 text-sm text-ui-secondary sm:mt-7 sm:grid-cols-2 sm:gap-3">
                 <p>
                   <span className="font-semibold text-ui-text">Émis le </span>
                   {formatDate(
@@ -213,9 +220,9 @@ export default function NegociationView({
                 </p>
               </div>
             </div>
-            <div className="px-6 py-7 sm:px-9">
-              <div className="grid gap-8 border-b border-ui-border pb-7 text-sm sm:grid-cols-2">
-                <section>
+            <div className="min-w-0 px-4 py-6 sm:px-9 sm:py-7">
+              <div className="grid gap-7 border-b border-ui-border pb-6 text-sm sm:grid-cols-2 sm:gap-8 sm:pb-7">
+                <section className="min-w-0 break-words">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ui-secondary">
                     Proposé par
                   </p>
@@ -234,7 +241,7 @@ export default function NegociationView({
                     {company.email} · {company.phoneNumber}
                   </p>
                 </section>
-                <section className="sm:text-right">
+                <section className="min-w-0 break-words sm:text-right">
                   <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ui-secondary">
                     À l’attention de
                   </p>
@@ -249,46 +256,13 @@ export default function NegociationView({
                   </p>
                 </section>
               </div>
-              <div className="mt-7 overflow-x-auto">
-                <table className="w-full min-w-[590px] text-left text-sm">
-                  <thead className="bg-ui-subtle text-xs uppercase tracking-wide text-ui-secondary">
-                    <tr>
-                      <th className="rounded-l-lg px-3 py-3">Description</th>
-                      <th className="px-3 py-3">Qté</th>
-                      <th className="px-3 py-3">Prix HT</th>
-                      <th className="px-3 py-3">TVA</th>
-                      <th className="rounded-r-lg px-3 py-3 text-right">
-                        Total TTC
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {document.services.map((service) => (
-                      <tr key={service.id} className="border-b border-ui-border">
-                        <td className="px-3 py-4 font-medium">
-                          {service.description}
-                        </td>
-                        <td className="px-3 py-4">
-                          {service.quantity} {service.unit}
-                        </td>
-                        <td className="px-3 py-4">
-                          {formatCurrency(service.unitPrice)}
-                        </td>
-                        <td className="px-3 py-4">{service.taxRate ?? 0} %</td>
-                        <td className="px-3 py-4 text-right font-semibold">
-                          {formatCurrency(service.totalPrice)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="ml-auto mt-7 w-full max-w-xs space-y-2 rounded-ui-control bg-ui-subtle p-4 text-sm">
-                <div className="flex justify-between text-ui-secondary">
+              <NegotiationServices services={document.services} />
+              <div className="ml-auto mt-6 w-full max-w-xs space-y-2 rounded-ui-control bg-ui-subtle p-4 text-sm sm:mt-7">
+                <div className="flex justify-between gap-3 text-ui-secondary">
                   <span>Sous-total</span>
                   <span>{formatCurrency(document.totalPriceExcludingTax)}</span>
                 </div>
-                <div className="flex justify-between text-ui-secondary">
+                <div className="flex justify-between gap-3 text-ui-secondary">
                   <span>TVA</span>
                   <span>
                     {formatCurrency(
@@ -296,7 +270,7 @@ export default function NegociationView({
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-ui-border pt-3 font-semibold text-ui-primary">
+                <div className="flex justify-between gap-3 border-t border-ui-border pt-3 font-semibold text-ui-primary">
                   <span>Total TTC</span>
                   <span>{formatCurrency(document.totalPrice)}</span>
                 </div>
@@ -315,13 +289,70 @@ export default function NegociationView({
               )}
             </div>
           </article>
+          {!isInvoice && showChanges && status === "PENDING" && (
+            <section id="change-request" className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface px-4 py-6 shadow-ui-card sm:px-9 sm:py-7" aria-labelledby="change-request-title">
+              <form className="mx-auto max-w-3xl" onSubmit={submitChanges}>
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
+                    <MessageSquareText className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h1 id="change-request-title" className="font-title text-xl font-semibold">Quels changements ?</h1>
+                    <p className="mt-1 text-sm leading-6 text-ui-secondary">
+                      Décrivez les ajustements souhaités sur ce devis.
+                    </p>
+                  </div>
+                </div>
+                <label htmlFor="change-request-message" className="mt-6 block text-sm font-semibold text-ui-text">
+                  Votre demande
+                </label>
+                <textarea
+                  id="change-request-message"
+                  autoFocus
+                  value={message}
+                  onChange={(event) => setMessage(event.target.value)}
+                  maxLength={5000}
+                  rows={6}
+                  placeholder="Par exemple : ajouter, modifier ou supprimer une prestation ; ajuster une quantité ; demander une remise sur une ligne ou sur le total du devis ; poser une question…"
+                  className="mt-2 w-full resize-y rounded-ui-control border border-ui-border bg-ui-surface px-4 py-3 text-sm leading-6 outline-none transition placeholder:text-ui-secondary/70 focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15"
+                />
+                {proposedPlan && (
+                  <DepositPlanEditor value={proposedPlan} onChange={setProposedPlan} totalAmountInCents={document.contractPaymentPlan?.totalAmountInCents ?? 0} />
+                )}
+                {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+                <div className="mt-6 flex flex-col-reverse gap-3 border-t border-ui-border pt-5 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setShowChanges(false);
+                      requestAnimationFrame(() => changeRequestButton.current?.focus());
+                    }}
+                    disabled={isSaving}
+                    className="rounded-ui-control border border-ui-border px-5 py-3 text-sm font-semibold text-ui-secondary transition-colors hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:opacity-50"
+                  >
+                    Retour aux décisions
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSaving || !message.trim()}
+                    className="flex items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:opacity-50"
+                  >
+                    <Send className="h-4 w-4" />
+                    {isSaving ? "Enregistrement…" : "Valider mes changements"}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+          </div>
           {!isInvoice && (
-            <aside className="space-y-5 lg:sticky lg:top-8">
+            <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-8">
               <section className="rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card">
                 <div className="flex h-10 w-10 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
                   <MessageSquareText className="h-5 w-5" />
                 </div>
-                {status === "PENDING" && !showChanges && (
+                {status === "PENDING" && (
                   <>
                     <h1 className="mt-4 font-title text-xl font-semibold">
                       Votre décision
@@ -338,6 +369,7 @@ export default function NegociationView({
                         ref={acceptButton}
                         type="button"
                         onClick={() => {
+                          setShowChanges(false);
                           if (document.contractPaymentPlan && !acceptanceStarted) {
                             setShowAcceptConfirmation(true);
                           } else {
@@ -356,9 +388,16 @@ export default function NegociationView({
                       </button>
                       {!acceptanceStarted && (canNegotiate ? (
                         <button
-                          onClick={() => setShowChanges(true)}
-                          disabled={isSaving}
-                          className="w-full rounded-ui-control border border-ui-border px-4 py-3 text-sm font-semibold text-ui-primary transition-colors hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary"
+                          ref={changeRequestButton}
+                          type="button"
+                          onClick={() => {
+                            setError("");
+                            setShowChanges(true);
+                          }}
+                          disabled={isSaving || showChanges}
+                          aria-expanded={showChanges}
+                          aria-controls={showChanges ? "change-request" : undefined}
+                          className="w-full rounded-ui-control border border-ui-border px-4 py-3 text-sm font-semibold text-ui-primary transition-colors hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:bg-ui-subtle disabled:text-ui-secondary"
                         >
                           Demander des changements
                         </button>
@@ -380,7 +419,10 @@ export default function NegociationView({
                         </div>
                       ))}
                       {!acceptanceStarted && <button
-                        onClick={() => setDecision("REJECTED")}
+                        onClick={() => {
+                          setShowChanges(false);
+                          void setDecision("REJECTED");
+                        }}
                         disabled={isSaving}
                         className="flex w-full items-center justify-center gap-2 rounded-ui-control px-4 py-3 text-sm font-semibold text-ui-secondary hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary"
                       >
@@ -388,48 +430,9 @@ export default function NegociationView({
                         Refuser le devis
                       </button>}
                     </div>
-                    {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
+                    {error && !showChanges && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
                     {mandateMessage && <p className="mt-3 text-sm text-ui-secondary">{mandateMessage}</p>}
                   </>
-                )}
-                {status === "PENDING" && showChanges && (
-                  <form className="mt-4" onSubmit={submitChanges}>
-                    <h1 className="mt-4 font-title text-xl font-semibold">
-                      Quels changements ?
-                    </h1>
-                    <p className="mt-2 text-sm leading-6 text-ui-secondary">
-                      Décrivez les ajustements souhaités sur ce devis.
-                    </p>
-                    <textarea
-                      value={message}
-                      onChange={(event) => setMessage(event.target.value)}
-                      maxLength={5000}
-                      rows={9}
-                      placeholder="Par exemple : ajouter, modifier ou supprimer une prestation ; ajuster une quantité ; demander une remise sur une ligne ou sur le total du devis ; poser une question…"
-                      className="mt-4 w-full resize-y rounded-ui-control border border-ui-border bg-ui-surface px-3 py-3 text-sm leading-6 outline-none transition placeholder:text-ui-secondary/70 focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15"
-                    />
-                    {proposedPlan && (
-                      <DepositPlanEditor value={proposedPlan} onChange={setProposedPlan} totalAmountInCents={document.contractPaymentPlan?.totalAmountInCents ?? 0} />
-                    )}
-                    {error && (
-                      <p className="mt-2 text-sm text-red-600">{error}</p>
-                    )}
-                    <button
-                      type="submit"
-                      disabled={isSaving || !message.trim()}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-3 text-sm font-semibold text-white hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:opacity-50"
-                    >
-                      <Send className="h-4 w-4" />
-                      {isSaving ? "Enregistrement…" : "Valider mes changements"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowChanges(false)}
-                      className="mt-3 w-full rounded-ui-control px-4 py-2 text-sm font-medium text-ui-secondary hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary"
-                    >
-                      Retour
-                    </button>
-                  </form>
                 )}
                 {status === "ACCEPTED" && (
                   <>
@@ -478,17 +481,17 @@ export default function NegociationView({
                   </p>
                   <ol className="mt-4 divide-y divide-ui-border">
                     {document.contractPaymentPlan.stages.map((stage) => (
-                      <li key={stage.id} className="flex items-start gap-3 py-4">
+                      <li key={stage.id} className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 py-4 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto]">
                         <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-ui-primary bg-ui-surface text-ui-primary" aria-hidden="true">
                           <span className="h-2 w-2 rounded-full bg-current" />
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 break-words">
                           <p className="font-semibold text-ui-text">
                             {stage.kind === "BALANCE" ? "Solde" : `Acompte ${stage.sequence}`} · {stage.percentage} %
                           </p>
                           <p className="mt-0.5 text-xs leading-5 text-ui-secondary">{stage.triggerCondition}</p>
                         </div>
-                        <p className="shrink-0 text-right text-sm font-semibold text-ui-text">
+                        <p className="col-start-2 text-sm font-semibold text-ui-text sm:col-start-3 sm:row-start-1 sm:text-right">
                           {formatCurrency(stage.amountInCents / 100)}
                         </p>
                       </li>

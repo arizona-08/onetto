@@ -110,6 +110,7 @@ export type Document = {
         documentNumber: string | null;
         invoiceStatus: string;
         totalPrice: number;
+        sentAt?: string | null;
       } | null;
       payment?: {
         status: string;
@@ -137,6 +138,8 @@ export type Document = {
       stages: Array<{
         kind: "DEPOSIT" | "BALANCE";
         sequence?: number;
+        percentage?: number;
+        amountInCents?: number;
       }>;
     };
   } | null;

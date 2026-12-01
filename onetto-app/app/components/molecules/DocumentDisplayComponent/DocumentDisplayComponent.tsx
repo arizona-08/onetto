@@ -70,12 +70,29 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
     return sum + (unitPrice * quantity * taxRate) / 100;
   }, 0);
   const totalTTC = totalHT + totalTVA;
-  const deposit = document.contractStageInvoice?.kind === "DEPOSIT" ? document.contractStageInvoice : null;
-  const depositStages = deposit?.plan?.stages.filter((stage) => stage.kind === "DEPOSIT") ?? [];
+  const contractStage = document.contractStageInvoice;
+  const deposit = contractStage?.kind === "DEPOSIT" ? contractStage : null;
+  const planStages = contractStage?.plan?.stages
+    .slice()
+    .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)) ?? [];
+  const depositStages = planStages.filter((stage) => stage.kind === "DEPOSIT");
   const depositNumber = depositStages.findIndex((stage) => stage.sequence === deposit?.sequence) + 1;
   const depositLabel = deposit && depositNumber > 0 && Number.isFinite(deposit.percentage)
     ? `Facture d’acompte n° ${depositNumber}/${depositStages.length} — ${deposit.percentage} %`
     : "Facture d’acompte";
+  const contractRows = contractStage ? [
+    { label: "Référence du devis", value: contractStage.plan?.estimate?.documentNumber || "Non disponible" },
+    { label: "Montant total du devis TTC", value: typeof contractStage.plan?.totalAmountInCents === "number" ? currency(contractStage.plan.totalAmountInCents / 100) : "Non disponible" },
+    ...(planStages.length ? planStages : [contractStage]).map((stage) => {
+      const number = depositStages.findIndex((depositStage) => depositStage.sequence === stage.sequence) + 1;
+      return {
+        label: stage.kind === "BALANCE"
+          ? Number.isFinite(stage.percentage) ? `Solde — ${stage.percentage} %` : "Solde"
+          : number > 0 && Number.isFinite(stage.percentage) ? `Acompte n° ${number} — ${stage.percentage} %` : "Acompte",
+        value: typeof stage.amountInCents === "number" ? currency(stage.amountInCents / 100) : "Non disponible",
+      };
+    }),
+  ] : [];
 
   return (
     <>
@@ -244,21 +261,15 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
             </table>
           </div>
 
-          {deposit && (
+          {contractStage && (
             <section className="mt-6 rounded-ui-control bg-ui-subtle px-4 py-3 text-[11px] text-ui-secondary">
               <dl className="space-y-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <dt>Référence du devis</dt>
-                  <dd className="font-medium text-ui-text">{deposit.plan?.estimate?.documentNumber ?? "Non disponible"}</dd>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <dt>Montant total du devis TTC</dt>
-                  <dd className="font-medium text-ui-text">{typeof deposit.plan?.totalAmountInCents === "number" ? currency(deposit.plan.totalAmountInCents / 100) : "Non disponible"}</dd>
-                </div>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <dt>{depositNumber > 0 && Number.isFinite(deposit.percentage) ? `Acompte n° ${depositNumber} — ${deposit.percentage} %` : "Acompte"}</dt>
-                  <dd className="font-medium text-ui-text">{typeof deposit.amountInCents === "number" ? currency(deposit.amountInCents / 100) : "Non disponible"}</dd>
-                </div>
+                {contractRows.map((row) => (
+                  <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <dt>{row.label}</dt>
+                    <dd className="font-medium text-ui-text">{row.value}</dd>
+                  </div>
+                ))}
               </dl>
             </section>
           )}

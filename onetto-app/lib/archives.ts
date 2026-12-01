@@ -1,4 +1,5 @@
 import { apiClient } from "./api";
+import { listParams, PaginatedList } from "./paginated-list";
 
 export type ArchiveItem = {
   id: string;
@@ -8,7 +9,8 @@ export type ArchiveItem = {
   sha256: string | null;
   archivedAt: string | null;
 };
-export const getArchives = (companyId: string, query = "") =>
-  apiClient<ArchiveItem[]>(
-    `api/archives?companyId=${encodeURIComponent(companyId)}&q=${encodeURIComponent(query)}`,
+export const getArchives = (companyId: string, query = "", page = 1, signal?: AbortSignal) =>
+  apiClient<PaginatedList<ArchiveItem>>(
+    `api/archives?companyId=${encodeURIComponent(companyId)}&${listParams(query, page)}`,
+    { signal },
   );
