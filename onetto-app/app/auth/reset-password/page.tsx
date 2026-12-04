@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { LockKeyhole, ShieldCheck } from "lucide-react";
 import AuthShell from "../AuthShell";
+import { AuthFeedback, AuthInput, AuthSubmitButton } from "../AuthFormUI";
 import { resetPassword } from "@/lib/auth/auth";
 import { ApiError } from "@/lib/api";
 
@@ -44,66 +46,52 @@ function ResetPasswordContent() {
 
   return (
     <AuthShell
+      appearance="minimal"
       title="Nouveau mot de passe"
       subtitle="Choisissez un mot de passe sécurisé d’au moins 8 caractères."
     >
       {message ? (
-        <div className="space-y-5">
-          <p className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-            {message}
-          </p>
+        <div className="space-y-4">
+          <AuthFeedback kind="success">{message}</AuthFeedback>
           <Link
             href="/auth/login"
-            className="block w-full rounded-md bg-primary px-4 py-3 text-center text-sm font-semibold text-white hover:bg-primary-hover"
+            className="flex h-11 w-full items-center justify-center rounded-ui-control bg-ui-primary px-4 text-sm font-semibold text-white shadow-ui-card transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
           >
             Se connecter
           </Link>
         </div>
       ) : (
-        <form className="space-y-5" onSubmit={handleSubmit}>
-          <PasswordField id="password" label="Nouveau mot de passe" />
-          <PasswordField
-            id="confirmationPassword"
-            label="Confirmer le mot de passe"
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          <AuthInput
+            id="password"
+            name="password"
+            label="Nouveau mot de passe"
+            icon={LockKeyhole}
+            type="password"
+            minLength={8}
+            required
+            autoComplete="new-password"
           />
-          <button
-            type="submit"
-            disabled={isLoading || !token}
-            className="w-full rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
-          >
+          <AuthInput
+            id="confirmationPassword"
+            name="confirmationPassword"
+            label="Confirmer le mot de passe"
+            icon={ShieldCheck}
+            type="password"
+            minLength={8}
+            required
+            autoComplete="new-password"
+          />
+          <AuthSubmitButton loading={isLoading} disabled={!token}>
             {isLoading
               ? "Réinitialisation..."
               : "Réinitialiser le mot de passe"}
-          </button>
-          {error && (
-            <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          </AuthSubmitButton>
+          {!token && <AuthFeedback kind="error">Ce lien de réinitialisation est incomplet.</AuthFeedback>}
+          {error && <AuthFeedback kind="error">{error}</AuthFeedback>}
         </form>
       )}
     </AuthShell>
-  );
-}
-
-function PasswordField({ id, label }: { id: string; label: string }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label
-        htmlFor={id}
-        className="font-title text-xs font-semibold uppercase tracking-wide text-zinc-600"
-      >
-        {label}
-      </label>
-      <input
-        id={id}
-        name={id}
-        type="password"
-        minLength={8}
-        required
-        className="rounded-md border border-zinc-200 bg-custom-gray-light px-4 py-3 text-sm text-zinc-800 outline-none transition-colors focus:border-primary focus:bg-white"
-      />
-    </div>
   );
 }
 

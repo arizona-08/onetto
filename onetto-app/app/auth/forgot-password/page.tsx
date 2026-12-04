@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { Mail } from "lucide-react";
 import AuthShell from "../AuthShell";
+import { AuthFeedback, AuthInput, AuthSubmitButton } from "../AuthFormUI";
 import { requestPasswordReset } from "@/lib/auth/auth";
 import { ApiError } from "@/lib/api";
 
@@ -20,6 +22,7 @@ export default function ForgotPasswordPage() {
     event.preventDefault();
     setIsLoading(true);
     setError("");
+    setMessage("");
     const result = await requestPasswordReset(email);
     setIsLoading(false);
 
@@ -33,49 +36,33 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
+      appearance="minimal"
       title="Mot de passe oublié"
       subtitle="Saisissez votre adresse e-mail pour recevoir un lien de réinitialisation."
     >
-      <form className="space-y-5" onSubmit={handleSubmit}>
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="email"
-            className="font-title text-xs font-semibold uppercase tracking-wide text-zinc-600"
-          >
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="vous@exemple.com"
-            className="rounded-md border border-zinc-200 bg-custom-gray-light px-4 py-3 text-sm text-zinc-800 outline-none transition-colors focus:border-primary focus:bg-white"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="w-full rounded-md bg-primary px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
-        >
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <AuthInput
+          id="email"
+          name="email"
+          label="Email"
+          icon={Mail}
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="votre@email.com"
+        />
+        <AuthSubmitButton loading={isLoading}>
           {isLoading ? "Envoi en cours..." : "Envoyer le lien"}
-        </button>
-        {message && (
-          <p className="rounded-md bg-green-50 px-4 py-3 text-sm text-green-700">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        </AuthSubmitButton>
+        {message && <AuthFeedback kind="success">{message}</AuthFeedback>}
+        {error && <AuthFeedback kind="error">{error}</AuthFeedback>}
       </form>
-      <p className="mt-6 text-sm text-zinc-500">
+      <p className="mt-6 text-sm">
         <Link
           href="/auth/login"
-          className="font-semibold text-primary hover:text-primary-hover"
+          className="font-semibold text-ui-primary hover:text-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary"
         >
           Retour à la connexion
         </Link>

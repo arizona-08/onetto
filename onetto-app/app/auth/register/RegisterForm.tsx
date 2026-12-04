@@ -108,7 +108,7 @@ export default function RegisterForm() {
     <>
       {invitation && <InvitationNotice invitation={invitation} />}
       {invitationError && <div className="mb-5"><AuthFeedback kind="error">{invitationError}</AuthFeedback></div>}
-      <form className="space-y-5" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit}>
         <AuthGoogleButton label="S’inscrire avec Google" />
         <AuthDivider />
 
