@@ -34,7 +34,7 @@ import {
 } from "./empty-dashboard-data";
 
 const dashboardMainClass =
-  "mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10 2xl:px-12";
+  "mx-auto w-full min-w-0 max-w-[1500px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10 lg:py-10 2xl:px-12";
 
 function formatCurrency(amount: number) {
   return amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -84,15 +84,15 @@ function DashboardHeader({
   description: string;
 }) {
   return (
-    <header className="flex flex-col gap-5 border-b border-ui-border pb-7 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <Greetings />
-        <p className="mt-2 text-sm leading-6 text-ui-secondary sm:text-base">{description}</p>
-      </div>
-      <Badge tone="primary" className="gap-2 border border-ui-primary/15 px-3 py-1.5">
+    <header className="border-b border-ui-border pb-6">
+      <Badge tone="primary" className="mb-3 gap-2 border border-ui-primary/15 px-3 py-1.5">
         <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
         Tableau de bord {plan}
       </Badge>
+      <div>
+        <Greetings />
+        <p className="mt-1 text-sm leading-6 text-ui-secondary sm:text-base">{description}</p>
+      </div>
     </header>
   );
 }
@@ -118,19 +118,20 @@ function MetricCard({
   };
 
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-ui-secondary">{label}</p>
-        <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}
-        >
-          {icon}
-        </span>
+    <Card className="relative flex aspect-square max-h-44 flex-col justify-between px-3 py-3 min-[480px]:block min-[480px]:aspect-auto min-[480px]:max-h-none min-[480px]:px-6 min-[480px]:py-6">
+      <p className="pr-8 text-xs font-medium leading-4 text-ui-secondary min-[480px]:pr-12 min-[480px]:text-sm min-[480px]:leading-5">{label}</p>
+      <div className="mt-3 min-w-0 min-[480px]:mt-5">
+        <p className="font-title text-[clamp(0.875rem,4vw,1rem)] font-semibold leading-tight tracking-tight text-ui-text [font-variant-numeric:tabular-nums] min-[480px]:text-[26px]">
+          {value}
+        </p>
+        <p className="mt-1 text-[11px] leading-4 text-ui-secondary min-[480px]:text-xs min-[480px]:leading-5">{hint}</p>
       </div>
-      <p className="mt-5 font-title text-2xl font-semibold tracking-tight text-ui-text [font-variant-numeric:tabular-nums] sm:text-[26px]">
-        {value}
-      </p>
-      <p className="mt-1 text-xs leading-5 text-ui-secondary">{hint}</p>
+      <span
+        className={`absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-lg min-[480px]:right-6 min-[480px]:top-6 min-[480px]:h-10 min-[480px]:w-10 min-[480px]:rounded-xl ${tones[tone]}`}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
     </Card>
   );
 }
@@ -248,7 +249,7 @@ async function Dashboard() {
           description="Suivez vos encaissements, vos prévisions et la performance de votre activité."
         />
         {!hasActiveCompany && <NoActiveCompanyNotice />}
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 min-[480px]:gap-4 xl:grid-cols-4">
           <MetricCard
             label="CA facturé"
             value={formatCurrency(summary.billedAmount)}
@@ -282,13 +283,13 @@ async function Dashboard() {
           />
         </div>
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
           <Card>
             <PanelTitle
               title="Évolution du chiffre d’affaires"
-              description="Facturé et encaissé sur les six derniers mois."
+              description="Facturé et encaissé, mois par mois."
             />
-            <div className="mt-6 h-72 sm:h-80">
+            <div className="mt-6 h-52 w-full min-w-0 min-[480px]:h-72 sm:h-80">
               <ProRevenueChart points={proDashboard.revenueByMonth} />
             </div>
           </Card>
@@ -341,7 +342,7 @@ async function Dashboard() {
           </Card>
         </div>
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)]">
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)]">
           <Card>
             <PanelTitle
               title="Encaissements prévus"
@@ -402,7 +403,7 @@ async function Dashboard() {
           </Card>
         </div>
 
-        <div className="mt-5 grid gap-5 lg:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
           <Card>
             <PanelTitle title="Performance commerciale" />
             <dl className="mt-5 space-y-3 text-sm">
@@ -491,7 +492,7 @@ async function Dashboard() {
           description="Gardez le contrôle sur vos factures, devis et relances."
         />
         {!hasActiveCompany && <NoActiveCompanyNotice />}
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 min-[480px]:gap-4 xl:grid-cols-4">
           <MetricCard
             label="CA facturé"
             value={formatCurrency(summary.billedAmount)}
@@ -520,13 +521,13 @@ async function Dashboard() {
             icon={<BellRing className="h-4 w-4" />}
           />
         </div>
-        <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
+        <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,1fr)]">
           <Card>
             <PanelTitle
               title="Évolution du chiffre d’affaires"
-              description="Facturé sur les six derniers mois."
+              description="Facturé, mois par mois."
             />
-            <div className="mt-6 h-72 sm:h-80">
+            <div className="mt-6 h-52 w-full min-w-0 min-[480px]:h-72 sm:h-80">
               <StarterRevenueChart points={summary.starter.revenueByMonth} />
             </div>
           </Card>
@@ -569,7 +570,7 @@ async function Dashboard() {
             </div>
           </Card>
         </div>
-        <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card>
             <PanelTitle
               title="Relances à effectuer"
@@ -635,7 +636,7 @@ async function Dashboard() {
         </div>
         <Card className="mt-5">
           <PanelTitle title="Activité récente" />
-          <ul className="mt-4 grid gap-2 text-sm text-ui-secondary sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-4 grid grid-cols-1 gap-2 text-sm text-ui-secondary sm:grid-cols-2 lg:grid-cols-3">
             {summary.recentActivity.map((activity) => (
               <li key={activity.id} className="rounded-xl bg-ui-subtle p-3">
                 {activityLabel(activity)}
@@ -659,7 +660,7 @@ async function Dashboard() {
         description="Une vue claire de vos factures et devis récents."
       />
       {!hasActiveCompany && <NoActiveCompanyNotice />}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 min-[480px]:gap-4 xl:grid-cols-4">
         <MetricCard
           label="CA facturé"
           value={formatCurrency(summary?.billedAmount ?? 0)}
@@ -688,7 +689,7 @@ async function Dashboard() {
           icon={<BellRing className="h-4 w-4" />}
         />
       </div>
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Card>
           <PanelTitle
             title="Factures récentes"
@@ -773,7 +774,7 @@ async function Dashboard() {
       </div>
       <Card className="mt-5">
         <PanelTitle title="Activité récente" />
-        <ul className="mt-4 grid gap-2 text-sm text-ui-secondary sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid grid-cols-1 gap-2 text-sm text-ui-secondary sm:grid-cols-2 lg:grid-cols-3">
           {summary?.recentActivity.map((activity) => (
             <li key={activity.id} className="rounded-xl bg-ui-subtle p-3">
               {activityLabel(activity)}

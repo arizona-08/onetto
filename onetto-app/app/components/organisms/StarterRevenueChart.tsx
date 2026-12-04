@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
+import { getRevenueAxisMax, useRevenueChartDisplay } from "./dashboard-revenue-axis";
 
 ChartJS.register(
   CategoryScale,
@@ -46,17 +47,21 @@ export default function StarterRevenueChart({
 }: {
   points: Array<{ label: string; amount: number }>;
 }) {
+  const { monthCount, tickCount } = useRevenueChartDisplay();
+  const visiblePoints = points.slice(-monthCount);
+  const highestAmount = Math.max(0, ...visiblePoints.map((point) => point.amount));
+
   return (
-    <div className="h-full">
+    <div className="h-full w-full min-w-0">
       <Line
       role="img"
-      aria-label="Évolution du chiffre d’affaires facturé sur les six derniers mois"
+      aria-label={`Évolution du chiffre d’affaires facturé sur ${visiblePoints.length} mois`}
       data={{
-        labels: points.map((point) => point.label),
+        labels: visiblePoints.map((point) => point.label),
         datasets: [
           {
             label: "CA facturé",
-            data: points.map((point) => point.amount),
+            data: visiblePoints.map((point) => point.amount),
             borderColor: "#454ADE",
             backgroundColor: areaGradient,
             fill: true,
@@ -99,9 +104,11 @@ export default function StarterRevenueChart({
         scales: {
           y: {
             beginAtZero: true,
+            max: getRevenueAxisMax(highestAmount),
             border: { display: false },
             ticks: {
-              callback: (value) => `${value} €`,
+              count: tickCount,
+              callback: (value) => `${Math.round(Number(value)).toLocaleString("fr-FR")} €`,
               color: "#A1A1AA",
               font: { size: 11 },
             },
@@ -116,10 +123,10 @@ export default function StarterRevenueChart({
       }}
       />
       <table className="sr-only">
-        <caption>Évolution du chiffre d’affaires facturé</caption>
+        <caption>Évolution du chiffre d’affaires facturé sur {visiblePoints.length} mois</caption>
         <thead><tr><th scope="col">Mois</th><th scope="col">Facturé</th></tr></thead>
         <tbody>
-          {points.map((point) => (
+          {visiblePoints.map((point) => (
             <tr key={point.label}>
               <th scope="row">{point.label}</th>
               <td>{point.amount.toLocaleString("fr-FR")} €</td>
