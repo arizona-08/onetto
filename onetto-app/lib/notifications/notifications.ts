@@ -6,6 +6,7 @@ import {
   toApiError,
 } from "@/lib/api";
 import { err, ok, Result } from "@/shared/result";
+import { listParams, PaginatedList } from "@/lib/paginated-list";
 
 export type AppNotification = {
   id: string;
@@ -16,8 +17,8 @@ export type AppNotification = {
   readAt: string | null;
   createdAt: string;
 };
-export const getNotifications = () =>
-  apiClient<AppNotification[]>("api/notifications");
+export const getNotifications = (query = "", page = 1, signal?: AbortSignal) =>
+  apiClient<PaginatedList<AppNotification>>(`api/notifications?${listParams(query, page)}`, { signal });
 export const markNotificationRead = (id: string) =>
   apiClient(`api/notifications/${id}/read`, { method: "PUT" });
 export type SupplierInvoice = {
@@ -29,11 +30,13 @@ export type SupplierInvoice = {
   currencyCode: string;
   totalIncludingTax: number;
   status: string;
+  originalContentType: string | null;
   receivedAt: string;
 };
-export const getSupplierInvoices = (companyId: string) =>
-  apiClient<SupplierInvoice[]>(
-    `api/electronic-invoicing/superpdp/companies/${companyId}/incoming-invoices`,
+export const getSupplierInvoices = (companyId: string, query = "", page = 1, signal?: AbortSignal) =>
+  apiClient<PaginatedList<SupplierInvoice>>(
+    `api/electronic-invoicing/superpdp/companies/${companyId}/incoming-invoices?${listParams(query, page)}`,
+    { signal },
   );
 export const synchronizeSupplierInvoices = (companyId: string) =>
   apiClient<{ success: true }>(
@@ -44,12 +47,13 @@ export const synchronizeSupplierInvoices = (companyId: string) =>
 export async function downloadSupplierInvoice(
   companyId: string,
   invoiceId: string,
+  format: 'original' | 'pdf',
 ): Promise<Result<void, ApiError>> {
   try {
     const response = await fetch(
       buildApiUrl(
         process.env.NEXT_PUBLIC_API_URL,
-        `api/electronic-invoicing/superpdp/companies/${companyId}/incoming-invoices/${invoiceId}/download`,
+        `api/electronic-invoicing/superpdp/companies/${companyId}/incoming-invoices/${invoiceId}/download?format=${format}`,
       ),
       {
         credentials: "include",

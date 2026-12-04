@@ -20,6 +20,7 @@ describe('DocumentService instalment lifecycle', () => {
     },
     invoiceInstalmentPlan: {
       deleteMany: jest.fn(),
+      findUnique: jest.fn(),
       create: jest.fn(),
     },
     invoicePublicAccess: {
@@ -49,6 +50,7 @@ describe('DocumentService instalment lifecycle', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.invoiceInstalmentPlan.findUnique.mockResolvedValue(null);
     prisma.$transaction.mockImplementation(async (callback) =>
       callback(prisma),
     );

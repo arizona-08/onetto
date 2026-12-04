@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../styles/tokens.css";
 
 :root {
   --background: #F0F0FF;
@@ -20,6 +21,32 @@
   --color-secondary: #1B1725;
   --font-title: var(--font-poppins);
   --font-body: var(--font-poppins);
+
+  /* Opt-in utilities for the new interface. Legacy pages keep their styles. */
+  --color-ui-primary: var(--onetto-primary);
+  --color-ui-primary-hover: var(--onetto-primary-hover);
+  --color-ui-primary-active: var(--onetto-primary-active);
+  --color-ui-primary-soft: var(--onetto-primary-soft);
+  --color-ui-accent: var(--onetto-accent);
+  --color-ui-background: var(--onetto-background);
+  --color-ui-surface: var(--onetto-surface);
+  --color-ui-subtle: var(--onetto-surface-subtle);
+  --color-ui-border: var(--onetto-border);
+  --color-ui-control: var(--onetto-border-control);
+  --color-ui-text: var(--onetto-text);
+  --color-ui-secondary: var(--onetto-text-secondary);
+  --color-ui-success: var(--onetto-success);
+  --color-ui-success-soft: var(--onetto-success-soft);
+  --color-ui-warning: var(--onetto-warning);
+  --color-ui-warning-soft: var(--onetto-warning-soft);
+  --color-ui-danger: var(--onetto-danger);
+  --color-ui-danger-soft: var(--onetto-danger-soft);
+  --color-ui-info: var(--onetto-info);
+  --color-ui-info-soft: var(--onetto-info-soft);
+  --radius-ui-card: 20px;
+  --radius-ui-control: 12px;
+  --shadow-ui-card: var(--onetto-shadow-card);
+  --shadow-ui-popover: var(--onetto-shadow-popover);
 }
 
 /* @media (prefers-color-scheme: dark) {
@@ -34,6 +61,59 @@ body {
   color: var(--foreground);
   font-family: var(--font-body);
   overflow-x: hidden;
+}
+
+.document-editor input:not([type="radio"]):not([type="checkbox"]):not(.quick-line-input),
+.document-editor select,
+.document-editor textarea {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid var(--onetto-border);
+  border-radius: 12px;
+  background: var(--onetto-surface);
+  padding: 8px 16px;
+  color: var(--onetto-text);
+  font-size: 14px;
+  box-shadow: var(--onetto-shadow-card);
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms, background-color 150ms;
+}
+
+.document-editor textarea {
+  min-height: 80px;
+  height: auto;
+  resize: vertical;
+}
+
+.document-editor input::placeholder,
+.document-editor textarea::placeholder {
+  color: var(--onetto-text-secondary);
+  opacity: 0.7;
+}
+
+.document-editor input.quick-line-input:not([type="radio"]):not([type="checkbox"]) {
+  min-height: 30px;
+  border: 1px solid var(--onetto-border);
+  border-radius: 8px;
+  background: var(--onetto-surface);
+  padding: 4px 6px;
+  color: var(--onetto-text);
+  font-size: 14px;
+  box-shadow: var(--onetto-shadow-card);
+  appearance: textfield;
+}
+
+.document-editor input:not([type="radio"]):not([type="checkbox"]):focus,
+.document-editor select:focus,
+.document-editor textarea:focus {
+  border-color: var(--onetto-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--onetto-primary) 15%, transparent), var(--onetto-shadow-card);
+  outline: none;
+}
+
+.document-editor input.quick-line-input::-webkit-inner-spin-button,
+.document-editor input.quick-line-input::-webkit-outer-spin-button {
+  appearance: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

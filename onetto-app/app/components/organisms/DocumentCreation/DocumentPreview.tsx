@@ -1,11 +1,13 @@
 "use client";
 
-import { Client, DocumentDates, ServiceLineItem } from "@/app/types";
+import { Client, DepositPlanInput, DocumentDates, ServiceLineItem } from "@/app/types";
 import { formatDate } from "@/shared/utils";
 import { Landmark } from "lucide-react";
 import React from "react";
 import { useAuthUser } from "../../context/AuthUserContext";
 import { useActiveCompany } from "../../context/ActiveCompanyContext";
+import DocumentParty from "../../molecules/DocumentParty";
+import CompanyLogo from "../../molecules/CompanyLogo";
 
 interface DocumentPreviewProps {
   type: "estimate" | "invoice";
@@ -13,6 +15,11 @@ interface DocumentPreviewProps {
   lineItems: ServiceLineItem[];
   documentDates: DocumentDates;
   creationDate: string;
+  documentNumber?: string | null;
+  paymentMode?: "ONE_TIME" | "INSTALMENTS";
+  numberOfInstalments?: 2 | 3;
+  depositPlan?: DepositPlanInput | null;
+  editorLayout?: boolean;
 }
 
 const currency = (amount: number) =>
@@ -24,6 +31,11 @@ function DocumentPreview({
   lineItems,
   documentDates,
   creationDate,
+  documentNumber,
+  paymentMode = "ONE_TIME",
+  numberOfInstalments = 2,
+  depositPlan,
+  editorLayout = false,
 }: DocumentPreviewProps) {
   const { user } = useAuthUser();
   const { activeCompany } = useActiveCompany();
@@ -39,91 +51,59 @@ function DocumentPreview({
   const totalTTC = totalHT + totalTVA;
 
   return (
-    <div className="mt-10">
-      <div className="mb-4 flex w-fit items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm text-primary">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+    <div className={editorLayout ? "min-w-0 rounded-ui-card border border-ui-border bg-ui-primary-soft/20 p-4 shadow-ui-card min-[1644px]:sticky min-[1644px]:top-5" : "mt-10"}>
+      <div className={editorLayout ? "mb-4 flex items-center justify-between border-b border-ui-border pb-3 text-sm font-semibold text-ui-primary" : "mb-4 flex w-fit items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm text-primary"}>
+        {!editorLayout && <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />}
         <span>Aperçu {type === "invoice" ? "de la facture" : "du devis"}</span>
       </div>
 
-      <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-md bg-white text-xs leading-relaxed text-zinc-950">
-        <header className="px-7 py-6">
-          <div className="flex items-start justify-between gap-6">
-            <div className="-space-y-4">
-              <p className="font-title text-7xl tracking-tighter font-medium uppercase text-primary flex flex-col">
-                {type === "invoice" ? "Facture" : "Devis"}
-              </p>
-              <span className="inline-block text-xs px-2 py-1 border border-black rounded-full bg-white ">
-                n° XXXXX
-              </span>
-
-              <div className="mt-5 flex flex-col gap-2">
-                <div>
-                  <p className="font-semibold text-zinc-500">
-                    {type === "invoice" ? "Date d'emission" : "Date du devis"}
-                  </p>
-                  <p>{formatDate(creationDate)}</p>
-                </div>
-
-                <div>
-                  <p className="font-semibold text-zinc-500">Date d’échéance</p>
-                  <p>{formatDate(documentDates.dueDate)}</p>
-                </div>
-              </div>
+      <article className="mx-auto w-full max-w-2xl overflow-hidden rounded-ui-control border border-ui-border bg-ui-surface text-[11px] leading-relaxed text-ui-text shadow-ui-card">
+        <header className={editorLayout ? "px-4 pt-6 pb-5 sm:px-6" : "px-7 pt-8 pb-6"}>
+          <div className="flex items-start justify-between gap-4">
+            <CompanyLogo companyId={activeCompany?.id ?? ""} updatedAt={activeCompany?.logoUpdatedAt} className="w-20 sm:w-30" />
+            <div className="min-w-0 text-right">
+              <h2 className="font-title text-3xl font-semibold uppercase tracking-tight text-ui-text sm:text-4xl">
+                {type === "invoice" ? "FACTURE" : "DEVIS"}
+              </h2>
+              <p className="mt-1 text-xs text-ui-secondary">{documentNumber ? `N° ${documentNumber}` : "Brouillon — sans numéro"}</p>
             </div>
-
-            {/* Logo de l'entreprise */}
-            <div className="w-20 h-20 bg-primary rounded-md"></div>
           </div>
 
-          {/* divider */}
-          <hr className="inline-block w-full mt-10 text-primary" />
-
-          <div className="mt-7 grid gap-6 md:grid-cols-2">
-            <section className="">
-              <div className="space-y-0.5">
-                <p className="min-h-5 font-title text-lg font-semibold">
-                  {activeCompany?.name ?? ""}
-                </p>
-                <p>Statut: Micro-entreprise</p>
-                <p>SIREN : {activeCompany?.siren ?? ""}</p>
-                <p>TVA intracommunautaire : {activeCompany?.vatNumber ?? ""}</p>
-                <p>Téléphone: {activeCompany?.phoneNumber}</p>
-                <p>Email: {contactEmail}</p>
-                <p className="min-h-4">{activeCompany?.address}</p>
-                <p className="min-h-4">
-                  {activeCompany?.postalCode}, {activeCompany?.city}
-                </p>
-              </div>
-            </section>
-
-            <section className="text-right">
-              <p className="mb-2 font-semibold uppercase text-zinc-500">
-                À l’attention de
-              </p>
-              <div className="space-y-0.5">
-                <p className="min-h-5 font-title text-lg font-semibold">
-                  {client?.name ?? "John Doe"}
-                </p>
-                <p>{client?.email ?? "john.doe@example.com"}</p>
-                {client?.clientType === "BUSINESS" && client.siren && (
-                  <p>SIREN : {client.siren}</p>
-                )}
-                {client?.clientType === "BUSINESS" && client.vatNumber && (
-                  <p>TVA intracommunautaire : {client.vatNumber}</p>
-                )}
-                <p>{client?.address ?? "10 rue de la Paix"}</p>
-                <p>
-                  {client?.postalCode ?? "75000"}, {client?.city ?? "Paris"},{" "}
-                  {client?.country ?? "France"}
-                </p>
-              </div>
-            </section>
+          <div className={`mt-8 grid gap-6 ${editorLayout ? "sm:grid-cols-2" : "md:grid-cols-2"}`}>
+            <DocumentParty
+              heading="Émise par"
+              name={activeCompany?.name ?? ""}
+              address={[activeCompany?.address ?? "", [activeCompany?.postalCode, activeCompany?.city].filter(Boolean).join(", ")]}
+              details={[
+                { label: "Tél.", value: activeCompany?.phoneNumber },
+                { label: "Email", value: contactEmail },
+                { label: "SIREN", value: activeCompany?.siren },
+                { label: "TVA intracommunautaire", value: activeCompany?.vatNumber },
+              ]}
+            />
+            <DocumentParty
+              heading="À l’attention de"
+              name={client?.name ?? ""}
+              address={[client?.address ?? "", [client?.postalCode, client?.city, client?.country].filter(Boolean).join(", ")]}
+              details={[
+                { label: "Email", value: client?.email },
+                ...(client?.clientType === "BUSINESS" ? [
+                  { label: "SIREN", value: client.siren },
+                  { label: "TVA intracommunautaire", value: client.vatNumber },
+                ] : []),
+              ]}
+              right
+            />
+          </div>
+          <div className="mt-7 grid grid-cols-2 gap-4 border-y border-ui-border py-4">
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-ui-secondary">{type === "invoice" ? "Date d’émission" : "Date du devis"}</p><p className="mt-1 font-medium">{formatDate(creationDate)}</p></div>
+            <div><p className="text-[10px] font-semibold uppercase tracking-wide text-ui-secondary">Date d’échéance</p><p className="mt-1 font-medium">{formatDate(documentDates.dueDate)}</p></div>
           </div>
         </header>
 
-        <div className="px-7 py-6">
-          <div className="overflow-hidden">
-            <table className="w-full table-fixed border-collapse text-left text-[10px]">
+        <div className={editorLayout ? "px-4 pb-6 sm:px-6" : "px-7 pb-7"}>
+          <div className="overflow-x-auto">
+            <table className={`w-full table-fixed border-collapse text-left text-[10px] ${editorLayout ? "min-w-[480px]" : ""}`}>
               <colgroup>
                 <col className="w-[37%]" />
                 <col className="w-[7%]" />
@@ -133,7 +113,7 @@ function DocumentPreview({
                 <col className="w-[12%]" />
                 <col className="w-[12%]" />
               </colgroup>
-              <thead className="whitespace-nowrap bg-primary/10">
+              <thead className="whitespace-nowrap bg-ui-subtle">
                 <tr className="border-b border-zinc-200 font-semibold uppercase text-zinc-600">
                   <th className="py-2.5 pl-1 pr-1.5">Description</th>
                   <th className="px-1.5 py-2.5">Qté</th>
@@ -182,23 +162,37 @@ function DocumentPreview({
           </div>
 
           <div className="mt-6 flex justify-end">
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center gap-12 text-zinc-500">
+            <div className="w-full max-w-60 space-y-2 bg-ui-subtle p-3 text-xs">
+              <div className="flex items-center justify-between gap-4 text-ui-secondary">
                 <p>Sous total: </p>
                 <p>{currency(totalHT)}</p>
               </div>
 
-              <div className="flex items-center gap-12 text-zinc-500">
+              <div className="flex items-center justify-between gap-4 text-ui-secondary">
                 <p>Total TVA: </p>
                 <p>{currency(totalTVA)}</p>
               </div>
 
-              <div className="flex items-center gap-12 font-semibold text-primary">
+              <div className="flex items-center justify-between gap-4 border-t border-ui-border pt-2 font-semibold text-ui-text">
                 <p>TOTAL TTC: </p>
                 <p>{currency(totalTTC)}</p>
               </div>
             </div>
           </div>
+
+          {editorLayout && (
+            <section className="mt-6 rounded-ui-control bg-ui-primary-soft/50 p-3 text-xs">
+              <h2 className="font-semibold text-ui-text">Conditions de paiement</h2>
+              <p className="mt-1 text-ui-secondary">
+                {type === "estimate" && depositPlan
+                  ? `${depositPlan.deposits.length} acompte(s) et un solde`
+                  : paymentMode === "INSTALMENTS"
+                    ? `Paiement en ${numberOfInstalments} échéances`
+                    : "Paiement unique"}
+                {documentDates.dueDate ? ` · Échéance le ${formatDate(documentDates.dueDate)}` : ""}
+              </p>
+            </section>
+          )}
 
           <footer className="mt-7 grid gap-6 border-t border-zinc-200 pt-5 md:grid-cols-[1.1fr,0.9fr]">
             <section>
@@ -233,7 +227,7 @@ function DocumentPreview({
                 <p className="text-[10px] text-zinc-500">
                   Merci pour votre confiance.
                 </p>
-                <p>Facture faite avec Onetto</p>
+                <p>{type === "invoice" ? "Facture" : "Devis"} fait avec Onetto</p>
               </div>
             </section>
           </footer>

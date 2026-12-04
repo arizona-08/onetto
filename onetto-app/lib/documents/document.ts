@@ -14,14 +14,18 @@ export async function createDocument(data: CreateDocumentDto) {
   });
 }
 
-export async function getMyDocuments(withServices: boolean = true) {
-  return apiClient<Document[]>(
+export async function getMyDocuments(
+  withServices: boolean = true,
+  signal?: AbortSignal,
+) {
+  return apiClient<{ estimates: Document[]; invoices: Document[] }>(
     `api/documents/mines?with-services=${withServices}`,
     {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
       },
+      signal,
     },
   );
 }
@@ -86,6 +90,13 @@ export async function retryInvoicePayment(documentId: string) {
     {
       method: "POST",
     },
+  );
+}
+
+export async function resendInvoicePaymentLink(documentId: string) {
+  return apiClient<{ success: true; message: string }>(
+    `api/documents/${documentId}/resend-payment-link`,
+    { method: "POST" },
   );
 }
 
@@ -263,11 +274,15 @@ export async function getDocumentVersions(documentId: string) {
   });
 }
 
-export async function createNewDocumentVersion(documentId: string) {
+export async function createNewDocumentVersion(
+  documentId: string,
+  planChoice?: "ORIGINAL" | "CLIENT",
+) {
   return apiClient<{ document: Document }>(
     `api/documents/${documentId}/create-version`,
     {
       method: "POST",
+      body: planChoice ? JSON.stringify({ planChoice }) : undefined,
     },
   );
 }

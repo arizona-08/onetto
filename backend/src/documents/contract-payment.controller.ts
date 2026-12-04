@@ -24,6 +24,12 @@ export class ContractPaymentController {
     return this.contracts.prepareStageInvoice(stageId, request.user);
   }
 
+  @Post('stages/:stageId/issue-and-charge')
+  issueAndCharge(@Param('stageId') stageId: string, @Req() request: ExtendedRequest) {
+    if (!request.user) throw new UnauthorizedException('Non authentifié');
+    return this.contracts.issueAndChargeStage(stageId, request.user);
+  }
+
   @Get('stages/:stageId/payment-preview')
   paymentPreview(@Param('stageId') stageId: string, @Req() request: ExtendedRequest) {
     if (!request.user) throw new UnauthorizedException('Non authentifié');

@@ -1,6 +1,10 @@
 import { MailerService } from '@nestjs-modules/mailer';
 import { Injectable } from '@nestjs/common';
-import { AppNotificationType, ReminderType, SubscriptionPlan } from '@prisma/client';
+import {
+  AppNotificationType,
+  ReminderType,
+  SubscriptionPlan,
+} from '@prisma/client';
 
 type Attachment = {
   filename: string;
@@ -24,6 +28,17 @@ type InvoiceMailInput = {
   companyName: string;
   companyEmail: string;
   paymentLink: string;
+};
+
+type ContractStageInvoiceMailInput = {
+  kind: 'DEPOSIT' | 'BALANCE';
+  clientName: string;
+  documentNumber: string | null;
+  estimateNumber: string | null;
+  totalPrice: number;
+  paymentDueAt: Date;
+  companyName: string;
+  companyEmail: string;
 };
 
 type EstimateMailInput = {
@@ -112,6 +127,57 @@ const planLabels: Record<SubscriptionPlan, string> = {
   PRO_YEARLY: 'Pro — Annuel',
 };
 
+const notificationStyles: Record<
+  AppNotificationType,
+  { badge: string; actionLabel: string; note: string }
+> = {
+  COMPANY_CLOSED: {
+    badge: 'ESPACE ENTREPRISE FERMÉ',
+    actionLabel: 'Voir dans Onetto',
+    note: 'Votre accès opérationnel à cette entreprise est terminé.',
+  },
+  SUPPLIER_INVOICE_RECEIVED: {
+    badge: 'FACTURE FOURNISSEUR',
+    actionLabel: 'Voir la facture fournisseur',
+    note: 'Retrouvez cette facture dans le centre de notifications de votre espace Onetto.',
+  },
+  PAYMENT_SUBMITTED: {
+    badge: 'PAIEMENT EN COURS',
+    actionLabel: 'Suivre le paiement',
+    note: 'Le paiement est en cours de traitement. Suivez son statut depuis votre espace Onetto.',
+  },
+  PAYMENT_SUCCEEDED: {
+    badge: 'RÈGLEMENT REÇU',
+    actionLabel: 'Voir la facture',
+    note: 'Retrouvez les détails du règlement dans votre espace Onetto.',
+  },
+  PAYMENT_FAILED: {
+    badge: 'PAIEMENT ÉCHOUÉ',
+    actionLabel: 'Voir la facture',
+    note: 'Consultez la facture et son statut de paiement dans votre espace Onetto.',
+  },
+  ESTIMATE_ACCEPTED: {
+    badge: 'DEVIS ACCEPTÉ',
+    actionLabel: 'Consulter le devis',
+    note: 'Retrouvez les détails du devis et préparez la suite depuis votre espace Onetto.',
+  },
+  ESTIMATE_RENEGOTIATED: {
+    badge: 'DEVIS À RÉVISER',
+    actionLabel: 'Consulter le devis',
+    note: 'Retrouvez la demande du client dans votre espace Onetto.',
+  },
+  ESTIMATE_REJECTED: {
+    badge: 'DEVIS REFUSÉ',
+    actionLabel: 'Consulter le devis',
+    note: 'Retrouvez les détails du devis dans votre espace Onetto.',
+  },
+  CONTRACT_MANDATE_ACTIVE: {
+    badge: 'MANDAT AUTORISÉ',
+    actionLabel: 'Consulter le devis',
+    note: 'Retrouvez les étapes du projet dans votre espace Onetto.',
+  },
+};
+
 const formatAmount = (amount: number) => `${amount.toFixed(2)} €`;
 const formatDate = (date: Date) => date.toLocaleDateString('fr-FR');
 
@@ -135,23 +201,28 @@ export class MailService {
     const link = input.href
       ? `${process.env.FRONTEND_URL}${input.href}`
       : undefined;
+    const style = input.type ? notificationStyles[input.type] : undefined;
     return {
       subject: `Onetto — ${input.title}`,
       text: `${input.title}\n\n${input.message}${link ? `\n\nVoir dans Onetto : ${link}` : ''}`,
-      html: input.type === 'ESTIMATE_ACCEPTED'
-        ? this.createEmailLayout({
-            badge: 'DEVIS ACCEPTÉ',
-            title: this.escapeHtml(input.title),
-            greeting: 'Bonjour,',
-            message: this.escapeHtml(input.message),
-            details: this.createDetailsTable([['Statut du devis', 'Accepté']]),
-            action: link
-              ? { label: 'Consulter le devis', url: this.escapeHtml(link) }
-              : undefined,
-            footer: 'Onetto · Votre espace documentaire',
-            note: 'Retrouvez les détails du devis et préparez la suite depuis votre espace Onetto.',
-          })
-        : `<h1>${input.title}</h1><p>${input.message}</p>${link ? `<p><a href="${link}">Voir dans Onetto</a></p>` : ''}`,
+      html: this.createEmailLayout({
+        badge: style?.badge ?? 'NOTIFICATION ONETTO',
+        title: this.escapeHtml(input.title),
+        greeting: 'Bonjour,',
+        message: this.escapeHtml(input.message),
+        details:
+          input.type === 'ESTIMATE_ACCEPTED'
+            ? this.createDetailsTable([['Statut du devis', 'Accepté']])
+            : '',
+        action: link
+          ? {
+              label: style?.actionLabel ?? 'Voir dans Onetto',
+              url: this.escapeHtml(link),
+            }
+          : undefined,
+        footer: 'Onetto · Votre espace documentaire',
+        note: style?.note ?? 'Retrouvez les détails dans votre espace Onetto.',
+      }),
     };
   }
 
@@ -474,6 +545,46 @@ export class MailService {
     };
   }
 
+  createContractStageInvoiceMail(
+    input: ContractStageInvoiceMailInput,
+  ): Pick<MailOptions, 'subject' | 'text' | 'html'> {
+    const label =
+      input.kind === 'DEPOSIT' ? 'facture d’acompte' : 'facture finale';
+    const subject = `${input.kind === 'DEPOSIT' ? 'Facture d’acompte' : 'Facture finale'} ${input.documentNumber}`;
+    const notice =
+      'Aucun prélèvement n’est déclenché par cet envoi. Vous serez informé avant tout prélèvement SEPA.';
+
+    return {
+      subject,
+      text: [
+        `Bonjour ${input.clientName},`,
+        '',
+        `Veuillez trouver ci-joint la ${label} ${input.documentNumber} relative au devis ${input.estimateNumber}.`,
+        `Montant à régler : ${formatAmount(input.totalPrice)}.`,
+        `Date d’échéance : ${formatDate(input.paymentDueAt)}.`,
+        notice,
+        '',
+        input.companyName,
+      ].join('\n'),
+      html: this.createEmailLayout({
+        badge:
+          input.kind === 'DEPOSIT' ? 'FACTURE D’ACOMPTE' : 'FACTURE FINALE',
+        title:
+          input.kind === 'DEPOSIT'
+            ? 'Votre facture d’acompte est prête'
+            : 'Votre facture finale est prête',
+        greeting: `Bonjour ${this.escapeHtml(input.clientName)},`,
+        message: `Veuillez trouver en pièce jointe votre ${label} <strong>${this.escapeHtml(input.documentNumber ?? '')}</strong> relative au devis <strong>${this.escapeHtml(input.estimateNumber ?? '')}</strong>.`,
+        details: this.createDetailsTable([
+          ['Montant à régler', formatAmount(input.totalPrice)],
+          ['Date d’échéance', formatDate(input.paymentDueAt)],
+        ]),
+        footer: `${this.escapeHtml(input.companyName)} · ${this.escapeHtml(input.companyEmail)}`,
+        note: notice,
+      }),
+    };
+  }
+
   createEstimateMail(
     input: EstimateMailInput,
   ): Pick<MailOptions, 'subject' | 'text' | 'html'> {
@@ -491,6 +602,27 @@ export class MailService {
       subject: `Nouveau lien de paiement — facture ${input.documentNumber}`,
       text: this.createInvoicePaymentRetryText(input),
       html: this.createInvoicePaymentRetryTemplate(input),
+    };
+  }
+
+  createInvoicePaymentLinkResendMail(
+    input: InvoiceMailInput,
+  ): Pick<MailOptions, 'subject' | 'text' | 'html'> {
+    return {
+      subject: `Lien de paiement — facture ${input.documentNumber}`,
+      text: [
+        `Bonjour ${input.clientName},`,
+        '',
+        `${input.companyName} vous renvoie le lien de paiement de la facture ${input.documentNumber}.`,
+        `Montant total : ${formatAmount(input.totalPrice)}`,
+        `Date d'échéance : ${formatDate(input.paymentDueAt)}`,
+        '',
+        'Payer la facture :',
+        input.paymentLink,
+        '',
+        `Pour toute question, contactez ${input.companyName} à ${input.companyEmail}.`,
+      ].join('\n'),
+      html: this.createInvoicePaymentLinkResendTemplate(input),
     };
   }
 
@@ -818,6 +950,24 @@ export class MailService {
       greeting: `Bonjour ${input.clientName},`,
       message: `Le règlement de votre facture <strong>${input.documentNumber}</strong> n’a pas pu aboutir. Un nouveau lien de paiement sécurisé a été généré afin de vous permettre de réessayer.`,
       details,
+      action: { label: 'Payer la facture', url: input.paymentLink },
+      footer: `${input.companyName} · ${input.companyEmail}`,
+      note: `Pour toute question, vous pouvez contacter ${input.companyName} à ${input.companyEmail}.`,
+    });
+  }
+
+  private createInvoicePaymentLinkResendTemplate(
+    input: InvoiceMailInput,
+  ): string {
+    return this.createEmailLayout({
+      badge: 'FACTURE',
+      title: 'Votre lien de paiement',
+      greeting: `Bonjour ${input.clientName},`,
+      message: `${input.companyName} vous renvoie le lien de paiement de votre facture <strong>${input.documentNumber}</strong>.`,
+      details: this.createDetailsTable([
+        ['Montant total', formatAmount(input.totalPrice)],
+        ['Date d’échéance', formatDate(input.paymentDueAt)],
+      ]),
       action: { label: 'Payer la facture', url: input.paymentLink },
       footer: `${input.companyName} · ${input.companyEmail}`,
       note: `Pour toute question, vous pouvez contacter ${input.companyName} à ${input.companyEmail}.`,

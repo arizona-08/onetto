@@ -178,6 +178,7 @@ model Company {
   subjectToVat              Boolean
   vatNumber                 String?
   bank                      String?
+  logoUpdatedAt             DateTime?
   IBAN                      String
   BIC                       String
   status                    CompanyStatus     @default(ACTIVE)
@@ -193,8 +194,11 @@ model Company {
   vatExigibility            CompanyVatExigibility @default(UNKNOWN)
   electronicAddress         String
   electronicAddressScheme   CompanyElectronicAddressScheme @default(SIREN)
+  b2bInvoiceFormat          B2BInvoiceFormat @default(UBL)
 
   documents                      Document[]
+  documentNumberCounters         DocumentNumberCounter[]
+  logo                           CompanyLogo?
   owner                          User                            @relation(fields: [ownerId], references: [id])
   companyUsers                   CompanyUser[]
   lastConnectedUsers             User[]                          @relation("LastConnectedCompany")
@@ -207,6 +211,14 @@ model Company {
   receivedElectronicInvoices     ReceivedElectronicInvoice[]
   electronicReportingSubmissions ElectronicReportingSubmission[]
   notifications                   AppNotification[]
+}
+
+model CompanyLogo {
+  companyId String   @id
+  s3Key     String?
+  contentType String?
+  updatedAt DateTime @updatedAt
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 }
 
 enum AppNotificationType {
@@ -293,6 +305,11 @@ enum CompanyElectronicAddressScheme {
   PEPPOL
 }
 
+enum B2BInvoiceFormat {
+  UBL
+  FACTUR_X
+}
+
 enum CompanyStatus {
   ACTIVE
   CLOSED
@@ -373,7 +390,9 @@ model Document {
   totalPrice              Float
   createdAt               DateTime                          @default(now())
   sentAt                  DateTime?
+  deliveryState           DocumentDeliveryState             @default(NOT_STARTED)
   documentNumber          String?
+  versionGroupId          String?
   versionNumber           Int                               @default(1)
   isLastVersion           Boolean                           @default(true)
   isFromEstimate          Boolean?                          @default(true)
@@ -411,6 +430,17 @@ model Document {
   contractStageInvoice          ContractPaymentStage?         @relation("ContractStageInvoice")
 
   @@unique([companyId, documentNumber, versionNumber])
+  @@unique([versionGroupId, versionNumber])
+}
+
+model DocumentNumberCounter {
+  companyId  String
+  type       DocumentType
+  year       Int
+  lastNumber Int          @default(0)
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@id([companyId, type, year])
 }
 
 enum ElectronicInvoiceClientType {
@@ -440,6 +470,14 @@ enum CompanyVatExigibility {
 enum DocumentType {
   ESTIMATE
   INVOICE
+}
+
+enum DocumentDeliveryState {
+  NOT_STARTED
+  IN_PROGRESS
+  FAILED
+  UNCERTAIN
+  DELIVERED
 }
 
 enum InvoiceStatus {

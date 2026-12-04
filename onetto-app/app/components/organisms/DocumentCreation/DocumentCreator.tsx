@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Client, DepositPlanInput, Document, DocumentDates, ServiceLineItem } from "@/app/types";
 import {
   DocumentClientError,
@@ -58,13 +59,17 @@ interface DocumentCreateProps {
   document?: Document;
   mode: "create" | "update";
   documentType?: "ESTIMATE" | "INVOICE";
+  editorLayout?: boolean;
 }
 
 function DocumentCreator({
   document,
   mode,
   documentType = "ESTIMATE",
+  editorLayout,
 }: DocumentCreateProps) {
+  const router = useRouter();
+  const useEditorLayout = editorLayout ?? (mode === "create");
   const [client, setClient] = React.useState<Client | null>(null);
   const [lineItems, setLineItems] = React.useState<ServiceLineItem[]>([]);
   const operationNature = React.useMemo<"GOODS" | "SERVICES" | "MIXED">(() => {
@@ -153,13 +158,15 @@ function DocumentCreator({
             .map(({ percentage, triggerCondition }) => ({ percentage, triggerCondition })),
           balanceCondition: document.contractPaymentPlan.stages.find((stage) => stage.kind === "BALANCE")?.triggerCondition ?? "À la livraison",
         });
+      } else {
+        setDepositPlan(null);
       }
+      setPaymentMode(document.invoicePaymentMode?.paymentMode ?? "ONE_TIME");
       if (
         document.invoicePaymentMode?.paymentMode === "INSTALMENTS"
       ) {
-        setPaymentMode("INSTALMENTS");
         setNumberOfInstalments(
-          document.invoicePaymentMode.numberOfInstalments as 2 | 3,
+          document.invoicePaymentMode.numberOfInstalments === 3 ? 3 : 2,
         );
         const savedFirstDueDate =
           document.invoicePaymentMode.firstDueDate ??
@@ -184,6 +191,7 @@ function DocumentCreator({
   );
   const [isSending, setIsSending] = useState(false);
   const [isSent, setIsSent] = useState(false);
+  const [issuedNumber, setIssuedNumber] = useState<string | null>(null);
   const { showToast } = useToast();
   const { activeCompany } = useActiveCompany();
   const isSendingBlocked = activeCompany?.hasRequiredAction === true;
@@ -302,7 +310,7 @@ function DocumentCreator({
         lineItems,
         documentDates,
         instalmentsDetails:
-          documentType === "INVOICE" && paymentMode === "INSTALMENTS"
+          paymentMode === "INSTALMENTS"
             ? { numberOfInstalments, firstDueDate }
             : undefined,
         depositPlan: documentType === "ESTIMATE" ? depositPlan ?? undefined : undefined,
@@ -314,7 +322,7 @@ function DocumentCreator({
         lineItems,
         documentDates,
         instalmentsDetails:
-          isInvoice && paymentMode === "INSTALMENTS"
+          paymentMode === "INSTALMENTS"
             ? { numberOfInstalments, firstDueDate }
             : undefined,
         depositPlan: !isInvoice ? depositPlan ?? undefined : undefined,
@@ -371,20 +379,22 @@ function DocumentCreator({
         "Le document est enregistré, mais l’envoi au client a échoué.",
         "error",
       );
+      router.push(`/documents/${savedDocument.id}`);
       return;
     }
 
     setSuccessToastType("sent");
+    setIssuedNumber(response.data.documentNumber);
     setIsSent(true);
     setShowSuccessToast(true);
   }
 
   return (
-    <div className="relative bg-white p-4 rounded-md w-full max-w-6xl mx-auto overflow-hidden">
-      <div className="absolute top-0 left-0 w-full h-1 bg-primary opacity-75"></div>
+    <div className={useEditorLayout ? "document-editor flex w-full flex-col gap-5" : "relative mx-auto w-full max-w-6xl overflow-hidden rounded-md bg-white p-4"}>
+      {!useEditorLayout && <div className="absolute top-0 left-0 w-full h-1 bg-primary opacity-75" />}
 
       {document && (
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className={useEditorLayout ? "flex flex-col gap-3 rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card empty:hidden sm:flex-row sm:items-center sm:justify-between" : "mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"}>
           <DocumentVersionSelector
             documentId={document.id}
             versionNumber={document.versionNumber}
@@ -398,9 +408,10 @@ function DocumentCreator({
         </div>
       )}
 
-      <fieldset disabled={!canEditDocument}>
+      <div className={useEditorLayout ? "grid min-w-0 gap-5 min-[1644px]:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] min-[1644px]:items-start" : ""}>
+      <fieldset disabled={!canEditDocument} className="min-w-0 space-y-5">
         {(isInvoice || isCreatingInvoice) && (
-          <div className="mx-auto mb-5 flex max-w-2xl flex-col gap-1">
+          <div className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mb-5 flex max-w-2xl flex-col gap-1"}>
             <p className="text-sm font-semibold text-zinc-700">
               Nature de l’opération
             </p>
@@ -431,12 +442,12 @@ function DocumentCreator({
           client={client}
           lineItems={lineItems}
           documentDates={documentDates}
-          showDepositPlan={isInCreationEstimate && canEditDocument}
+          showEstimatePayment={isInCreationEstimate && canEditDocument}
           depositPlan={depositPlan}
           onDepositPlanChange={setDepositPlan}
           totalAmountInCents={totalPriceInCents}
-          showPaymentMode={isCreatingInvoice || isDraftInvoice}
           canUseInstalments={canUseInstalments}
+          showPaymentMode={isCreatingInvoice || isDraftInvoice}
           paymentMode={paymentMode}
           numberOfInstalments={numberOfInstalments}
           firstDueDate={firstDueDate}
@@ -450,6 +461,7 @@ function DocumentCreator({
           onNumberOfInstalmentsChange={setNumberOfInstalments}
           onFirstDueDateChange={setFirstDueDate}
           lockInvoiceContent={isInvoiceContentLocked}
+          editorLayout={useEditorLayout}
         />
       </fieldset>
 
@@ -462,9 +474,15 @@ function DocumentCreator({
         lineItems={lineItems}
         documentDates={documentDates}
         creationDate={issuanceDate}
+        documentNumber={issuedNumber ?? document?.documentNumber}
+        paymentMode={paymentMode}
+        numberOfInstalments={numberOfInstalments}
+        depositPlan={depositPlan}
+        editorLayout={useEditorLayout}
       />
+      </div>
 
-      <div className="w-full max-w-2xl mx-auto mt-12">
+      <div className={useEditorLayout ? "order-first rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card sm:p-5" : "mx-auto mt-12 w-full max-w-2xl"}>
         {isSendingBlocked && (
           <p
             role="alert"
@@ -475,7 +493,7 @@ function DocumentCreator({
             Rendez-vous dans « Mes entreprises » pour les finaliser.
           </p>
         )}
-        <div className="flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row-reverse sm:items-center">
+        <div className={useEditorLayout ? "flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end" : "flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row-reverse sm:items-center"}>
           <button
             type="button"
             disabled={
@@ -486,7 +504,7 @@ function DocumentCreator({
               isSendingBlocked
             }
             onClick={handleConfirmAndSend}
-            className="flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className={useEditorLayout ? "flex min-h-10 items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50 sm:order-2" : "flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"}
           >
             {isSending ? (
               <>
@@ -507,7 +525,7 @@ function DocumentCreator({
           <button
             type="button"
             disabled={isSending || isSent || !canEditDocument}
-            className="disabled:cursor-not-allowed disabled:opacity-45 rounded-md border border-primary bg-white px-3 py-2 font-semibold text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className={useEditorLayout ? "min-h-10 rounded-ui-control border border-ui-border bg-ui-surface px-4 py-2 font-semibold text-ui-text transition-colors hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-45 sm:order-1" : "disabled:cursor-not-allowed disabled:opacity-45 rounded-md border border-primary bg-white px-3 py-2 font-semibold text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"}
             onClick={handleSaveDraft}
           >
             Enregistrer en tant que brouillon

@@ -45,7 +45,8 @@ export type DepositPlanInput = {
 export type Document = {
   id: string;
   companyId: string;
-  documentNumber: string;
+  documentNumber: string | null;
+  deliveryState?: "NOT_STARTED" | "IN_PROGRESS" | "FAILED" | "UNCERTAIN" | "DELIVERED";
   versionNumber: number;
   isLastVersion: boolean;
   type: "INVOICE" | "ESTIMATE";
@@ -109,7 +110,9 @@ export type Document = {
         id: string;
         documentNumber: string | null;
         invoiceStatus: string;
+        deliveryState?: "NOT_STARTED" | "IN_PROGRESS" | "FAILED" | "UNCERTAIN" | "DELIVERED";
         totalPrice: number;
+        sentAt?: string | null;
       } | null;
       payment?: {
         status: string;
@@ -128,10 +131,18 @@ export type Document = {
     kind: "DEPOSIT" | "BALANCE";
     sequence: number;
     percentage: number;
+    amountInCents?: number;
     payment?: { providerPaymentId: string | null } | null;
     plan?: {
       mandateStatus: string;
-      stages: Array<{ kind: "DEPOSIT" | "BALANCE" }>;
+      totalAmountInCents?: number;
+      estimate?: { documentNumber: string | null };
+      stages: Array<{
+        kind: "DEPOSIT" | "BALANCE";
+        sequence?: number;
+        percentage?: number;
+        amountInCents?: number;
+      }>;
     };
   } | null;
   invoicePaymentLinks?: Array<{ provider: "GOCARDLESS" | "BRIDGE" }>;
@@ -205,6 +216,8 @@ export type PublicPayment = {
     | "invoiceInstalmentPlan"
   > & {
     company: {
+      id: string;
+      logoUpdatedAt?: string | null;
       name: string;
       email: string;
       address: string;
@@ -244,10 +257,13 @@ export type PublicNegociation = {
     | "sentAt"
     | "paymentDueAt"
     | "contractPaymentPlan"
+    | "invoicePaymentMode"
   > & {
     totalPriceExcludingTax: number;
     services: DocumentService[];
     company: {
+      id: string;
+      logoUpdatedAt?: string | null;
       name: string;
       email: string;
       phoneNumber: string;
@@ -268,6 +284,13 @@ export type DocumentNegociation = {
   message: string;
   status: "PENDING" | "ACCEPTED" | "RENEGOCIATED" | "REJECTED";
   createdAt: string;
+  proposedPaymentStages?: Array<{
+    sequence: number;
+    kind: "DEPOSIT" | "BALANCE";
+    percentage: number;
+    amountInCents: number;
+    triggerCondition: string;
+  }> | null;
 };
 
 export type DocumentVersion = {

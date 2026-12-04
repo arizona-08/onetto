@@ -8,6 +8,7 @@ import {
   downloadFacturX,
   getDocumentNegociations,
   retryInvoicePayment,
+  resendInvoicePaymentLink,
   sendB2BInvoiceToSuperPdp,
   sendDocumentToClient,
   syncB2BInvoiceWithSuperPdp,
@@ -25,6 +26,7 @@ import {
   Trash,
 } from "lucide-react";
 import DocumentDisplayComponent from "../molecules/DocumentDisplayComponent/DocumentDisplayComponent";
+import DocumentDetailsSidebar from "./DocumentDetailsSidebar";
 import Link from "next/link";
 import { useToast } from "../context/ToastContext";
 import { useEffect, useRef, useState } from "react";
@@ -33,13 +35,22 @@ import GoCardlessReconnectModal from "../molecules/GoCardlessReconnectModal";
 import { isGoCardlessAccessTokenInactive } from "@/lib/gocardless/access-token";
 import { useActiveCompany } from "../context/ActiveCompanyContext";
 import { apiClient } from "@/lib/api";
+import NegotiatedDepositPlans, { type DepositPlanChoice } from "../molecules/NegotiatedDepositPlans";
 
 interface ShowDocumentProps {
   document: Document;
 }
 
 function ShowDocument({ document }: ShowDocumentProps) {
-  const [negociations, setNegociations] = useState<DocumentNegociation[]>([]);
+  const [negociationLoad, setNegociationLoad] = useState<{
+    documentId: string;
+    state: "loading" | "ready" | "error";
+    entries: DocumentNegociation[];
+  }>({ documentId: document.id, state: "loading", entries: [] });
+  const [planSelection, setPlanSelection] = useState<{
+    documentId: string;
+    choice: DepositPlanChoice;
+  } | null>(null);
   const [isCreatingVersion, setIsCreatingVersion] = useState(false);
   const [isRetryingPayment, setIsRetryingPayment] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -80,8 +91,14 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   const isDraftInvoice =
     document.type === "INVOICE" && document.invoiceStatus === "DRAFT";
+  const canRetryDelivery = document.deliveryState === "FAILED";
   const isRejectedInvoice =
     document.type === "INVOICE" && document.invoiceStatus === "REJECTED";
+  const canResendPaymentLink = document.type === "INVOICE" &&
+    !document.contractStageInvoice &&
+    document.invoicePaymentMode?.paymentMode !== "INSTALMENTS" &&
+    ["PENDING", "OVERDUE"].includes(document.invoiceStatus) &&
+    document.invoicePaymentLinks?.[0]?.provider === "GOCARDLESS";
   const b2bTransmission = document.electronicInvoiceTransmissions?.[0];
   const canSendB2B =
     document.type === "INVOICE" &&
@@ -91,8 +108,27 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   const { showToast } = useToast();
   const { activeCompany } = useActiveCompany();
+  const negociations = negociationLoad.documentId === document.id ? negociationLoad.entries : [];
+  const negociationsState = negociationLoad.documentId === document.id ? negociationLoad.state : "loading";
+  const selectedDepositPlan = planSelection?.documentId === document.id ? planSelection.choice : null;
   const isSendingBlocked = activeCompany?.hasRequiredAction === true;
   const contractStages = document.contractPaymentPlan?.stages ?? [];
+  const revisedNegociation = isSupersededEstimate && document.contractPaymentPlan
+    ? negociations.find((negociation) => negociation.status === "RENEGOCIATED")
+    : undefined;
+  const hasRevisedDepositPlan = Boolean(
+    revisedNegociation &&
+    Array.isArray(revisedNegociation.proposedPaymentStages) &&
+    revisedNegociation.proposedPaymentStages.length > 0 &&
+    (
+      revisedNegociation.proposedPaymentStages.length !== contractStages.length ||
+      revisedNegociation.proposedPaymentStages.some((stage, index) =>
+        stage.kind !== contractStages[index]?.kind ||
+        stage.percentage !== contractStages[index]?.percentage ||
+        stage.triggerCondition.trim() !== contractStages[index]?.triggerCondition.trim(),
+      )
+    ),
+  );
   const invoicedInCents = contractStages.reduce((sum, stage) =>
     sum + (stage.invoice && stage.invoice.invoiceStatus !== "DRAFT" ? stage.amountInCents : 0), 0);
   const collectedInCents = contractStages.reduce((sum, stage) =>
@@ -100,14 +136,19 @@ function ShowDocument({ document }: ShowDocumentProps) {
   const euroCents = (amount: number) => (amount / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 
   useEffect(() => {
+    let active = true;
     async function loadNegociations() {
       const response = await getDocumentNegociations(document.id);
-      if (response.ok) {
-        setNegociations(response.data);
-      }
+      if (!active) return;
+      setNegociationLoad({
+        documentId: document.id,
+        state: response.ok ? "ready" : "error",
+        entries: response.ok ? response.data : [],
+      });
     }
 
     void loadNegociations();
+    return () => { active = false; };
   }, [document.id]);
 
   useEffect(() => {
@@ -145,7 +186,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
     setIsSending(true);
     let response;
     try {
-      if (isDraftEstimate || isDraftInvoice) {
+      if (isDraftEstimate || isDraftInvoice || canRetryDelivery) {
         response = await sendDocumentToClient(document.id);
       }
     } finally {
@@ -162,12 +203,24 @@ function ShowDocument({ document }: ShowDocumentProps) {
   }
 
   async function handleCreateNewVersion() {
+    if (hasRevisedDepositPlan && !selectedDepositPlan) {
+      showToast("Choisissez le plan d’acomptes du nouveau devis.", "error");
+      return;
+    }
     setIsCreatingVersion(true);
-    const response = await createNewDocumentVersion(document.id);
+    const response = await createNewDocumentVersion(
+      document.id,
+      hasRevisedDepositPlan ? selectedDepositPlan ?? undefined : undefined,
+    );
     setIsCreatingVersion(false);
 
     if (!response.ok) {
-      showToast("Impossible de créer une nouvelle version du devis.", "error");
+      showToast(
+        typeof response.error?.message === "string"
+          ? response.error.message
+          : "Impossible de créer une nouvelle version du devis.",
+        "error",
+      );
       return;
     }
 
@@ -189,13 +242,20 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   async function prepareStageInvoice(stageId: string) {
     setPreparingStageId(stageId);
-    const response = await apiClient<{ invoiceId: string }>(`api/contracts/stages/${encodeURIComponent(stageId)}/invoice`, { method: "POST" });
+    const response = await apiClient<{ invoiceId: string; providerPaymentId: string; alreadyStarted: boolean }>(
+      `api/contracts/stages/${encodeURIComponent(stageId)}/issue-and-charge`,
+      { method: "POST" },
+    );
     setPreparingStageId(null);
     if (!response.ok) {
-      showToast(typeof response.error?.message === "string" ? response.error.message : "Impossible de préparer la facture du jalon.", "error");
+      showToast(typeof response.error?.message === "string" ? response.error.message : "L’envoi de la facture ou la création du prélèvement a échoué.", "error");
+      router.refresh();
       return;
     }
-    router.push(`/documents/${response.data.invoiceId}`);
+    showToast(response.data.alreadyStarted
+      ? "Le prélèvement de cette facture était déjà créé."
+      : "Facture envoyée et prélèvement programmé auprès de GoCardless.", "success");
+    router.refresh();
   }
 
   async function openStagePayment(stageId: string) {
@@ -309,6 +369,26 @@ function ShowDocument({ document }: ShowDocumentProps) {
     router.refresh();
   }
 
+  async function handleResendPaymentLink() {
+    setIsRetryingPayment(true);
+    try {
+      const response = await resendInvoicePaymentLink(document.id);
+      if (!response.ok) {
+        if (isGoCardlessAccessTokenInactive(response.error)) {
+          setIsGoCardlessReconnectOpen(true);
+          return;
+        }
+        showToast(typeof response.error.message === "string" ? response.error.message : "Impossible de renvoyer le lien de paiement.", "error");
+        return;
+      }
+      showToast("Le lien de paiement a été renvoyé au client.", "success");
+    } catch {
+      showToast("Impossible de renvoyer le lien de paiement.", "error");
+    } finally {
+      setIsRetryingPayment(false);
+    }
+  }
+
   async function handleDownloadPdf() {
     setIsDownloading(true);
 
@@ -317,7 +397,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
       const url = URL.createObjectURL(pdf);
       const link = window.document.createElement("a");
       link.href = url;
-      link.download = `${document.type === "INVOICE" ? "facture" : "devis"}-${document.documentNumber}.pdf`;
+      link.download = `${document.type === "INVOICE" ? "facture" : "devis"}-${document.documentNumber ?? `brouillon-${document.id}`}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -390,7 +470,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
       <div className="flex items-center justify-between gap-4">
         <h1 className="max-w-xl text-2xl font-semibold font-title text-zinc-900">
           Détails {isEstimate ? "du devis" : document.contractStageInvoice?.kind === "DEPOSIT" ? "de la facture d’acompte" : document.contractStageInvoice?.kind === "BALANCE" ? "de la facture finale" : "de la facture"}{" "}
-          <span className="whitespace-nowrap">{document.documentNumber}</span>
+          <span className="whitespace-nowrap">{document.documentNumber ?? "Brouillon"}</span>
         </h1>
         <div ref={moreActionsRef} className="relative shrink-0">
           <button
@@ -460,6 +540,16 @@ function ShowDocument({ document }: ShowDocumentProps) {
           )}
         </div>
       </div>
+      {document.deliveryState === "UNCERTAIN" && (
+        <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          L’envoi de ce document doit être vérifié avant toute nouvelle tentative.
+        </p>
+      )}
+      {document.deliveryState === "FAILED" && (
+        <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Le document a été émis avec son numéro définitif, mais son envoi a échoué. Vous pouvez réessayer sans changer son numéro.
+        </p>
+      )}
       {document.contractStageInvoice && document.sourceDocumentId && (
         <Link href={`/documents/${document.sourceDocumentId}`} className="mt-3 inline-block text-sm font-medium text-primary underline">
           Voir le devis et les autres jalons
@@ -477,10 +567,15 @@ function ShowDocument({ document }: ShowDocumentProps) {
             <button
               className="inline-flex min-h-10 items-center justify-center gap-1 rounded-md border border-primary bg-primary px-4 py-2 text-center text-white transition-all duration-150 hover:bg-primary/90 disabled:opacity-50"
               onClick={handleCreateNewVersion}
-              disabled={isCreatingVersion}
+              disabled={isCreatingVersion || negociationsState !== "ready"}
             >
-              {isCreatingVersion ? "Création…" : "Créer une nouvelle version"}
+              {isCreatingVersion ? "Création…" : negociationsState === "loading" ? "Chargement des négociations…" : "Créer une nouvelle version"}
             </button>
+          )}
+          {isSupersededEstimate && negociationsState === "error" && (
+            <p role="alert" className="text-sm text-ui-danger">
+              Impossible de charger les négociations. Actualisez la page pour réessayer.
+            </p>
           )}
 
           {isRejectedInvoice && !document.contractStageInvoice && (
@@ -495,6 +590,17 @@ function ShowDocument({ document }: ShowDocumentProps) {
               {isRetryingPayment ? "Génération…" : "Relancer le paiement"}
             </button>
           )}
+          {canResendPaymentLink && (
+            <button
+              type="button"
+              onClick={handleResendPaymentLink}
+              disabled={isRetryingPayment}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-primary px-3 py-2 text-center text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+              {isRetryingPayment ? "Envoi…" : "Renvoyer le lien de paiement"}
+            </button>
+          )}
 
           {canSendB2B && (
             <button
@@ -507,7 +613,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
               {isSendingB2B ? "Transmission…" : "Transmettre à SuperPDP"}
             </button>
           )}
-          {(isDraftEstimate || isDraftInvoice) && (
+          {(isDraftEstimate || isDraftInvoice || canRetryDelivery) && (
             <div className="flex flex-col items-center gap-2">
               <button
                 disabled={isSendingBlocked || isSending}
@@ -521,7 +627,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                   </>
                 ) : (
                   <>
-                    Confirmer et envoyer <Send aria-hidden="true" />
+                    {canRetryDelivery ? "Réessayer l’envoi" : "Confirmer et envoyer"} <Send aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -600,7 +706,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                 {isAcceptedEstimate && !document.contractPaymentPlan?.cancelledAt && (stage.invoice ? (
                   <div className="mt-3 space-y-2">
                     <Link href={`/documents/${stage.invoice.id}`} className="inline-block text-sm font-semibold text-primary underline">
-                      {stage.invoice.documentNumber} · {stage.invoice.invoiceStatus === "DRAFT" ? "brouillon" : stage.invoice.invoiceStatus === "PAID" || stage.invoice.invoiceStatus === "PAID_MANUALLY" ? "payée" : "à régler"}
+                      {stage.invoice.documentNumber ?? "Brouillon"} · {stage.invoice.invoiceStatus === "DRAFT" ? "brouillon" : stage.invoice.invoiceStatus === "PAID" || stage.invoice.invoiceStatus === "PAID_MANUALLY" ? "payée" : "à régler"}
                     </Link>
                     {stage.payment && <p className="text-xs text-zinc-600">Prélèvement : {stage.payment.status === "SUCCESS" ? "encaissé" : stage.payment.status === "FAILED" ? "échoué" : stage.payment.status === "UNCERTAIN" ? "à vérifier" : "en cours"}{stage.payment.chargeDate ? ` · prévu le ${new Date(stage.payment.chargeDate).toLocaleDateString("fr-FR")}` : ""}</p>}
                     {stage.payment?.needsAccountingReview && <p className="text-xs font-semibold text-red-700">Échec tardif ou double règlement : une vérification comptable et déclarative est nécessaire.</p>}
@@ -613,18 +719,28 @@ function ShowDocument({ document }: ShowDocumentProps) {
                     {stage.payment?.status === "FAILED" && !stage.payment.automaticRetryScheduled && !stage.payment.manualRetryRequestedAt && !stage.payment.manualSettlementAt && (
                       <button type="button" onClick={() => void markStagePaidManually(stage.id)} className="block text-sm font-medium text-primary underline">Enregistrer un règlement manuel</button>
                     )}
-                    {stage.invoice.invoiceStatus === "PENDING" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
+                    {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <button type="button" disabled={isSendingBlocked} onClick={() => void openStagePayment(stage.id)} className="block rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{document.contractPaymentPlan?.mandateStatus === "ACTIVE" ? "Déclencher le prélèvement" : "Vérifier le mandat et déclencher"}</button>
                     )}
-                    {stage.invoice.invoiceStatus === "PENDING" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
+                    {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <p className="text-xs text-amber-800">Le client doit autoriser le mandat SEPA avant que le prélèvement puisse être déclenché.</p>
+                    )}
+                    {(stage.invoice.deliveryState === "UNCERTAIN" || stage.invoice.deliveryState === "IN_PROGRESS") && (
+                      <p className="text-xs text-amber-800">L’envoi de cette facture doit être vérifié avant de relancer le prélèvement.</p>
+                    )}
+                    {(stage.invoice.invoiceStatus === "DRAFT" || stage.invoice.deliveryState === "FAILED") && !stage.payment && (
+                      <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
+                        onClick={() => void prepareStageInvoice(stage.id)}
+                        className="block rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
+                        {preparingStageId === stage.id ? "Envoi et prélèvement…" : stage.invoice.deliveryState === "FAILED" ? "Réessayer l’envoi et déclencher" : "Envoyer et déclencher le prélèvement"}
+                      </button>
                     )}
                   </div>
                 ) : (
                   <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
                     onClick={() => void prepareStageInvoice(stage.id)}
                     className="mt-3 rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
-                    {preparingStageId === stage.id ? "Préparation…" : "Préparer la facture"}
+                    {preparingStageId === stage.id ? "Envoi et prélèvement…" : "Préparer la facture et lancer le prélèvement"}
                   </button>
                 ))}
                 {paymentPreview?.stageId === stage.id && (
@@ -694,10 +810,23 @@ function ShowDocument({ document }: ShowDocumentProps) {
               </div>
             ))}
           </div>
+          {hasRevisedDepositPlan && revisedNegociation?.proposedPaymentStages && document.contractPaymentPlan && (
+            <NegotiatedDepositPlans
+              originalStages={document.contractPaymentPlan.stages}
+              proposedStages={revisedNegociation.proposedPaymentStages}
+              selected={selectedDepositPlan}
+              onSelect={(choice) => setPlanSelection({ documentId: document.id, choice })}
+            />
+          )}
         </section>
       )}
 
-      <DocumentDisplayComponent document={document} />
+      <div className="grid min-w-0 items-start gap-6 min-[1150px]:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
+        <DocumentDisplayComponent document={document} />
+        <div className="mx-auto w-full max-w-2xl min-w-0 min-[1150px]:mt-6 min-[1150px]:max-w-none">
+          <DocumentDetailsSidebar document={document} />
+        </div>
+      </div>
     </div>
   );
 }

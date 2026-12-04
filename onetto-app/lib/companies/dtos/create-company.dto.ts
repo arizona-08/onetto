@@ -15,6 +15,7 @@ export type CreateCompanyDto = {
   vatExigibility: CompanyVatExigibility;
   electronicAddress: string;
   electronicAddressScheme: "SIREN" | "SIRET" | "VAT" | "GLN" | "PEPPOL";
+  b2bInvoiceFormat: "UBL" | "FACTUR_X";
   vatNumber?: string;
   bank?: string | null;
   IBAN: string;
@@ -62,6 +63,7 @@ export type CompanyVatExigibility = "UNKNOWN" | "ON_COLLECTION" | "ON_DEBITS";
 
 export type Company = CreateCompanyDto & {
   id: string;
+  logoUpdatedAt?: string | null;
   ownerId: string;
   status: "ACTIVE" | "CLOSED";
   isHidden: boolean;

@@ -21,6 +21,14 @@ type ProviderEvent = {
   [key: string]: unknown;
 };
 
+class SuperPdpStatusReadError extends Error {
+  constructor(resource: 'facture' | 'événements', status: number) {
+    super(
+      `Lecture SuperPDP des ${resource === 'facture' ? 'données de facture' : 'événements'} : HTTP ${status}.`,
+    );
+  }
+}
+
 @Injectable()
 export class SuperPdpB2bService {
   constructor(
@@ -166,10 +174,21 @@ export class SuperPdpB2bService {
         },
       }));
 
+    // Keep the format chosen for this invoice stable across retries, even if
+    // the company setting changes after the first transmission attempt.
+    const companyFormat = document.company.b2bInvoiceFormat === 'FACTUR_X'
+      ? 'factur-x'
+      : 'ubl-peppol';
+    const submittedFormat = existing?.submittedFormat === 'factur-x' ||
+      existing?.submittedFormat === 'ubl-peppol'
+        ? existing.submittedFormat
+        : companyFormat;
+
     await this.prisma.electronicInvoiceTransmission.update({
       where: { id: transmission.id },
       data: {
         status: 'SUBMITTING',
+        submittedFormat,
         attemptCount: { increment: 1 },
         lastError: null,
       },
@@ -188,15 +207,16 @@ export class SuperPdpB2bService {
         document.documentNumber ?? document.id,
         'pdf',
       );
-      // The directory endpoint selected for Tricatel accepts Peppol BIS
-      // Billing 3.0. We retain the French Factur-X as the immutable archive
-      // and build the equivalent UBL transport document with Peppol's profile.
-      const ubl = await this.facturX.generatePeppolUbl(document.id, input.user);
-      await this.validateElectronicInvoice(
-        ubl,
-        document.documentNumber ?? document.id,
-        'xml',
-      );
+      const file = submittedFormat === 'factur-x'
+        ? facturX
+        : await this.facturX.generatePeppolUbl(document.id, input.user);
+      if (submittedFormat === 'ubl-peppol') {
+        await this.validateElectronicInvoice(
+          file,
+          document.documentNumber ?? document.id,
+          'xml',
+        );
+      }
       const token = await this.oauth.getAccessToken(input.companyId);
       const url = new URL('https://api.superpdp.tech/v1.beta/invoices');
       // The document UUID is a stable external id accepted by SuperPDP (max. 36 chars).
@@ -207,11 +227,13 @@ export class SuperPdpB2bService {
         documentId: document.id,
         documentNumber: document.documentNumber,
         endpoint: url.toString(),
-        format: 'ubl-peppol',
+        format: submittedFormat,
         facturXBytes: facturX.length,
         facturXFingerprint: createHash('sha256').update(facturX).digest('hex'),
-        ublBytes: ubl.length,
-        ublFingerprint: createHash('sha256').update(ubl).digest('hex'),
+        ...(submittedFormat === 'ubl-peppol' ? {
+          ublBytes: file.length,
+          ublFingerprint: createHash('sha256').update(file).digest('hex'),
+        } : {}),
         operationNature: document.operationNature,
         buyer: {
           clientSiren: document.clientSiren,
@@ -223,9 +245,9 @@ export class SuperPdpB2bService {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/xml',
+          'Content-Type': submittedFormat === 'factur-x' ? 'application/pdf' : 'application/xml',
         },
-        body: Uint8Array.from(ubl),
+        body: Uint8Array.from(file),
       });
       if (!response.ok) {
         const details = (await response.text()).slice(0, 1000);
@@ -241,8 +263,8 @@ export class SuperPdpB2bService {
         where: { id: transmission.id },
         data: {
           providerInvoiceId: String(providerInvoice.id),
-          submittedFormat: 'ubl-peppol',
-          documentFingerprint: createHash('sha256').update(ubl).digest('hex'),
+          submittedFormat,
+          documentFingerprint: createHash('sha256').update(file).digest('hex'),
           status: 'SUBMITTED',
           providerStatus: 'api:uploaded',
           submittedAt: new Date(),
@@ -330,16 +352,32 @@ export class SuperPdpB2bService {
         take: 100,
       });
 
-    const results = await Promise.allSettled(
-      transmissions.map((transmission) =>
-        this.syncTransmission(transmission, transmission.document.companyId),
-      ),
+    const byCompany = new Map<string, typeof transmissions>();
+    for (const transmission of transmissions) {
+      const companyId = transmission.document.companyId;
+      const companyTransmissions = byCompany.get(companyId) ?? [];
+      companyTransmissions.push(transmission);
+      byCompany.set(companyId, companyTransmissions);
+    }
+    const results = await Promise.all(
+      [...byCompany].map(async ([companyId, companyTransmissions]) => {
+        let synchronized = 0;
+        let failed = 0;
+        for (const transmission of companyTransmissions) {
+          try {
+            await this.syncTransmission(transmission, companyId);
+            synchronized++;
+          } catch {
+            failed++;
+          }
+        }
+        return { synchronized, failed };
+      }),
     );
     return {
       checked: transmissions.length,
-      synchronized: results.filter((result) => result.status === 'fulfilled')
-        .length,
-      failed: results.filter((result) => result.status === 'rejected').length,
+      synchronized: results.reduce((total, result) => total + result.synchronized, 0),
+      failed: results.reduce((total, result) => total + result.failed, 0),
     };
   }
 
@@ -401,9 +439,7 @@ export class SuperPdpB2bService {
         { headers },
       );
       if (!invoiceResponse.ok)
-        throw new Error(
-          'SuperPDP ne permet pas encore de lire le statut de cette facture.',
-        );
+        throw new SuperPdpStatusReadError('facture', invoiceResponse.status);
       const invoice = (await invoiceResponse.json()) as {
         events?: ProviderEvent[];
       };
@@ -469,7 +505,9 @@ export class SuperPdpB2bService {
       await this.prisma.electronicInvoiceTransmission.update({
         where: { id: transmission.id },
         data: {
-          lastError: 'Le statut ne peut pas être mis à jour pour le moment.',
+          lastError: error instanceof SuperPdpStatusReadError
+            ? error.message
+            : 'Le statut ne peut pas être mis à jour pour le moment.',
           lastSyncedAt: new Date(),
         },
       });
@@ -493,9 +531,7 @@ export class SuperPdpB2bService {
         url.searchParams.set('starting_after_id', startingAfterId);
       const response = await fetch(url, { headers });
       if (!response.ok)
-        throw new Error(
-          'SuperPDP ne permet pas encore de lire le statut de cette facture.',
-        );
+        throw new SuperPdpStatusReadError('événements', response.status);
       const page = (await response.json()) as {
         data?: ProviderEvent[];
         has_after?: boolean;
@@ -549,6 +585,7 @@ export class SuperPdpB2bService {
           ],
         },
       },
+      include: { company: { select: { b2bInvoiceFormat: true } } },
     });
     if (!document)
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
@@ -563,7 +600,7 @@ export class SuperPdpB2bService {
     const form = new FormData();
     form.append(
       'file',
-      new Blob([Uint8Array.from(file)], { type: 'application/pdf' }),
+      new Blob([Uint8Array.from(file)], { type: extension === 'pdf' ? 'application/pdf' : 'application/xml' }),
       `invoice-${documentNumber}.${extension}`,
     );
     let response: Response;
