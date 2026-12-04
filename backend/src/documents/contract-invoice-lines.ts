@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { buildContractStages, ContractStageInput } from './contract-payment-plan';
+import { assertValidDocumentLines } from './document-line-validation';
 
 type SourceLine = {
   description: string;
@@ -31,6 +32,7 @@ export function buildContractInvoiceLines(
   stageIndex: number,
 ) {
   if (!sourceLines.length) throw new BadRequestException('Le devis ne contient aucune prestation.');
+  assertValidDocumentLines(sourceLines);
   const stages = buildContractStages(contractTotalInCents, deposits);
   if (!stages[stageIndex]) throw new BadRequestException('Jalon introuvable.');
   const lineGrosses = sourceLines.map((line) => cents(

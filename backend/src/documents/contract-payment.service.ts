@@ -13,6 +13,7 @@ import { NotificationsService } from 'src/notifications/notifications.service';
 import { SuperPdpB2bService } from 'src/electronic-invoicing/superpdp-b2b.service';
 import { finalizePendingContractAcceptance } from './contract-acceptance';
 import { DocumentService } from './document.service';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class ContractPaymentService {
@@ -82,22 +83,13 @@ export class ContractPaymentService {
         deposits,
         stage.sequence - 1,
       );
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${estimate.companyId}), 1001)`;
-      const currentYear = new Date().getFullYear();
-      const prefix = `#FACT-${currentYear}-`;
-      const existingNumbers = await tx.document.findMany({
-        where: { companyId: estimate.companyId, type: 'INVOICE', documentNumber: { startsWith: prefix } },
-        select: { documentNumber: true },
-      });
-      const last = existingNumbers.reduce((max, item) => Math.max(max, Number(item.documentNumber?.slice(prefix.length)) || 0), 0);
-      const documentNumber = `${prefix}${String(last + 1).padStart(4, '0')}`;
       const invoice = await tx.document.create({
         data: {
           companyId: estimate.companyId,
           type: 'INVOICE',
           sourceDocumentId: estimate.id,
           isFromEstimate: true,
-          documentNumber,
+          versionGroupId: randomUUID(),
           invoiceStatus: 'DRAFT',
           estimateStatus: 'ACCEPTED',
           paymentDueAt: new Date(Date.now() + 7 * 86_400_000),
@@ -156,8 +148,11 @@ export class ContractPaymentService {
     if (preview.earlierUnpaidInCents > 0) {
       throw new BadRequestException('Encaissez les acomptes précédents avant de déclencher ce prélèvement.');
     }
-    if (stage.invoice.invoiceStatus === 'DRAFT') {
+    if (stage.invoice.invoiceStatus === 'DRAFT' || stage.invoice.deliveryState === 'FAILED') {
       await this.documents.sendDocumentToClient(invoiceId, user);
+    }
+    if (stage.invoice.deliveryState === 'IN_PROGRESS' || stage.invoice.deliveryState === 'UNCERTAIN') {
+      throw new ConflictException('Vérifiez l’envoi de la facture avant de déclencher le prélèvement.');
     }
     try {
       const payment = await this.triggerStagePayment(stageId, user, false);
@@ -196,6 +191,7 @@ export class ContractPaymentService {
       throw new BadRequestException('Le contrat n’est plus actif.');
     }
     if (!stage.invoice || !(allowDraft ? ['DRAFT', 'PENDING'].includes(stage.invoice.invoiceStatus) : stage.invoice.invoiceStatus === 'PENDING') ||
+      (!allowDraft && stage.invoice.deliveryState !== 'DELIVERED') ||
       Math.round(stage.invoice.totalPrice * 100) !== stage.amountInCents ||
       stage.invoice.companyId !== estimate.companyId) {
       throw new BadRequestException('La facture de ce jalon doit être envoyée et correspondre au montant du contrat.');

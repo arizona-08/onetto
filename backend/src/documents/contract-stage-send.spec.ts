@@ -3,19 +3,21 @@ import { DocumentService } from './document.service';
 
 jest.mock(
   'src/Adapters/PaymentAdapters/gocardless/gocardless-oauth.service',
-  () => ({
-    GoCardlessOAuthService: class {},
-  }),
+  () => ({ GoCardlessOAuthService: class {} }),
 );
 
-describe('contract stage invoice send claim', () => {
+describe('numbering and delivery of a contract stage invoice', () => {
   const invoice = {
     id: 'invoice-1',
     companyId: 'company-1',
     type: 'INVOICE',
     invoiceStatus: 'DRAFT',
+    estimateStatus: 'ACCEPTED',
     sentAt: null,
-    documentNumber: '#FACT-2099-0010',
+    deliveryState: 'NOT_STARTED',
+    documentNumber: null,
+    versionNumber: 1,
+    versionGroupId: 'group-1',
     clientName: 'Client',
     clientEmail: 'client@example.com',
     clientCountry: 'France',
@@ -32,7 +34,15 @@ describe('contract stage invoice send claim', () => {
       },
     },
   };
-  const prisma = { document: { updateMany: jest.fn() } };
+  const prisma = {
+    document: {
+      findUniqueOrThrow: jest.fn(),
+      updateMany: jest.fn(),
+      update: jest.fn(),
+    },
+    documentNumberCounter: { upsert: jest.fn() },
+    $transaction: jest.fn(),
+  };
   const mail = {
     createContractStageInvoiceMail: jest
       .fn()
@@ -41,7 +51,6 @@ describe('contract stage invoice send claim', () => {
   };
   const pdf = { generate: jest.fn().mockResolvedValue(Buffer.from('%PDF')) };
   const facturX = { archive: jest.fn() };
-  const company = { name: 'Artisan', email: 'artisan@example.com' };
   const service = new DocumentService(
     prisma as never,
     mail as never,
@@ -60,65 +69,79 @@ describe('contract stage invoice send claim', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation(async (callback) =>
+      callback(prisma),
+    );
+    prisma.document.findUniqueOrThrow.mockResolvedValue(invoice);
+    prisma.document.updateMany.mockResolvedValue({ count: 1 });
+    prisma.documentNumberCounter.upsert.mockResolvedValue({ lastNumber: 1 });
     jest.spyOn(service, 'getDocumentById').mockResolvedValue(invoice as never);
     jest.spyOn(service, 'isCompanyUser').mockResolvedValue(true);
     Object.assign(service, {
       assertCompanyCanSendDocuments: jest.fn(),
-      getInvoiceCompany: jest.fn().mockResolvedValue(company),
+      getInvoiceCompany: jest
+        .fn()
+        .mockResolvedValue({ name: 'Artisan', email: 'artisan@example.com' }),
       storeDocumentPdf: jest.fn(),
       markInvoiceAsDelivered: jest.fn(),
     });
-    prisma.document.updateMany.mockResolvedValue({ count: 1 });
-    pdf.generate.mockResolvedValue(Buffer.from('%PDF'));
-    mail.createContractStageInvoiceMail.mockReturnValue({
-      subject: 'Facture',
-      text: 'Facture',
-    });
   });
 
-  it('claims a draft before sending it', async () => {
+  it('attributes the definitive number before generating the PDF and email', async () => {
     await service.sendDocumentToClient(invoice.id, { id: 'user-1' } as never);
-    expect(prisma.document.updateMany).toHaveBeenCalledWith({
-      where: { id: invoice.id, invoiceStatus: 'DRAFT', sentAt: null },
-      data: { sentAt: expect.any(Date) as Date },
-    });
+    expect(prisma.documentNumberCounter.upsert).toHaveBeenCalledTimes(1);
+    expect(prisma.document.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          documentNumber: null,
+          invoiceStatus: 'DRAFT',
+        }),
+        data: expect.objectContaining({
+          documentNumber: expect.stringMatching(/^#FACT-\d{4}-0001$/),
+          invoiceStatus: 'PENDING',
+        }),
+      }),
+    );
+    expect(pdf.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentNumber: expect.stringMatching(/^#FACT-\d{4}-0001$/),
+      }),
+    );
     expect(mail.sendMail).toHaveBeenCalledTimes(1);
   });
 
-  it('blocks a concurrent send when another request claimed the draft', async () => {
-    prisma.document.updateMany.mockResolvedValue({ count: 0 });
+  it('rolls back the counter when the issue claim loses a race', async () => {
+    prisma.document.updateMany.mockResolvedValueOnce({ count: 0 });
     await expect(
       service.sendDocumentToClient(invoice.id, { id: 'user-1' } as never),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(mail.sendMail).not.toHaveBeenCalled();
   });
 
-  it('releases the claim if PDF generation fails before any email attempt', async () => {
-    pdf.generate.mockRejectedValue(new Error('PDF failed'));
+  it('keeps the number and permits a retry when PDF generation fails', async () => {
+    pdf.generate.mockRejectedValueOnce(new Error('PDF failed'));
     const consoleError = jest.spyOn(console, 'error').mockImplementation();
     await expect(
       service.sendDocumentToClient(invoice.id, { id: 'user-1' } as never),
     ).rejects.toThrow();
     consoleError.mockRestore();
-    expect(prisma.document.updateMany).toHaveBeenCalledTimes(2);
     expect(prisma.document.updateMany).toHaveBeenLastCalledWith({
-      where: {
-        id: invoice.id,
-        invoiceStatus: 'DRAFT',
-        sentAt: expect.any(Date) as Date,
-      },
-      data: { sentAt: null },
+      where: { id: invoice.id, deliveryState: 'IN_PROGRESS' },
+      data: { deliveryState: 'FAILED' },
     });
     expect(mail.sendMail).not.toHaveBeenCalled();
   });
 
-  it('keeps the claim when the email outcome is uncertain', async () => {
-    mail.sendMail.mockRejectedValue(new Error('timeout'));
+  it('marks an uncertain email outcome without renumbering', async () => {
+    mail.sendMail.mockRejectedValueOnce(new Error('timeout'));
     const consoleError = jest.spyOn(console, 'error').mockImplementation();
     await expect(
       service.sendDocumentToClient(invoice.id, { id: 'user-1' } as never),
     ).rejects.toBeInstanceOf(ConflictException);
     consoleError.mockRestore();
-    expect(prisma.document.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.document.updateMany).toHaveBeenLastCalledWith({
+      where: { id: invoice.id, deliveryState: 'IN_PROGRESS' },
+      data: { deliveryState: 'UNCERTAIN' },
+    });
   });
 });

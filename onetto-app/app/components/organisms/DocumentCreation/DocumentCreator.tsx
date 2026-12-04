@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Client, DepositPlanInput, Document, DocumentDates, ServiceLineItem } from "@/app/types";
 import {
   DocumentClientError,
@@ -67,6 +68,7 @@ function DocumentCreator({
   documentType = "ESTIMATE",
   editorLayout,
 }: DocumentCreateProps) {
+  const router = useRouter();
   const useEditorLayout = editorLayout ?? (mode === "create");
   const [client, setClient] = React.useState<Client | null>(null);
   const [lineItems, setLineItems] = React.useState<ServiceLineItem[]>([]);
@@ -189,6 +191,7 @@ function DocumentCreator({
   );
   const [isSending, setIsSending] = useState(false);
   const [isSent, setIsSent] = useState(false);
+  const [issuedNumber, setIssuedNumber] = useState<string | null>(null);
   const { showToast } = useToast();
   const { activeCompany } = useActiveCompany();
   const isSendingBlocked = activeCompany?.hasRequiredAction === true;
@@ -376,10 +379,12 @@ function DocumentCreator({
         "Le document est enregistré, mais l’envoi au client a échoué.",
         "error",
       );
+      router.push(`/documents/${savedDocument.id}`);
       return;
     }
 
     setSuccessToastType("sent");
+    setIssuedNumber(response.data.documentNumber);
     setIsSent(true);
     setShowSuccessToast(true);
   }
@@ -469,7 +474,7 @@ function DocumentCreator({
         lineItems={lineItems}
         documentDates={documentDates}
         creationDate={issuanceDate}
-        documentNumber={document?.documentNumber}
+        documentNumber={issuedNumber ?? document?.documentNumber}
         paymentMode={paymentMode}
         numberOfInstalments={numberOfInstalments}
         depositPlan={depositPlan}

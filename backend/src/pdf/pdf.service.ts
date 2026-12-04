@@ -211,7 +211,7 @@ export class PdfService {
         .fillColor(muted)
         .font('Helvetica')
         .fontSize(10)
-        .text(`N° ${data.documentNumber ?? ''}`, 275, 94, {
+        .text(data.documentNumber ? `N° ${data.documentNumber}` : 'BROUILLON — sans numéro', 275, 94, {
           width: 278,
           align: 'right',
         });

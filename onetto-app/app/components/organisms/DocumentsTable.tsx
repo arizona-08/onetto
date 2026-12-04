@@ -82,7 +82,10 @@ function getStatusPresentation(status: string) {
 
 function getDocumentIssueLabel(document: Document) {
   const issuedAt = document.sentAt ?? document.createdAt;
-  const verb = document.type === "INVOICE" ? "Émise" : "Émis";
+  const isDraft = document.type === "INVOICE"
+    ? document.invoiceStatus === "DRAFT"
+    : document.estimateStatus === "DRAFT";
+  const verb = isDraft ? "Créé" : document.type === "INVOICE" ? "Émise" : "Émis";
   return `${verb} le ${new Intl.DateTimeFormat("fr-FR", {
     day: "numeric",
     month: "short",
@@ -263,7 +266,7 @@ function DocumentsTable({
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
-      return !query || normalize(`${document.documentNumber} ${document.clientName} ${amount} € ${document.totalPrice}`).includes(query);
+      return !query || normalize(`${document.documentNumber ?? "Brouillon"} ${document.clientName} ${amount} € ${document.totalPrice}`).includes(query);
     });
   }, [searchTerm, allDocuments, isInvoiceType, selectedStatus, isClientMode]);
 
@@ -685,7 +688,7 @@ function DocumentsTable({
       }
       return (
         <InvoiceActionsMenu
-          documentNumber={document.documentNumber}
+          documentNumber={document.documentNumber ?? "Brouillon"}
           actions={actions}
           busy={reconcilingDocumentIds.includes(document.id)}
         />
@@ -788,7 +791,7 @@ function DocumentsTable({
       updatingManualPaymentIds.includes(document.id);
     return actions.length ? (
       <InvoiceActionsMenu
-        documentNumber={document.documentNumber}
+        documentNumber={document.documentNumber ?? "Brouillon"}
         actions={actions}
         busy={isBusy}
       />
@@ -1033,7 +1036,7 @@ function DocumentsTable({
                         href={`/documents/${document.id}`}
                         className="font-semibold text-primary hover:underline"
                       >
-                        {document.documentNumber}
+                        {document.documentNumber ?? "Brouillon"}
                       </Link>
                       <span className="inline-block w-1 h-1 rounded-full bg-zinc-600"></span>
                       <span>{formatDate(document.paymentDueAt)}</span>
@@ -1167,7 +1170,7 @@ function DocumentsTable({
                       className="rounded text-ui-text underline decoration-ui-border underline-offset-4 hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary"
                     >
                       <p className="font-semibold ">
-                        {document.documentNumber}
+                        {document.documentNumber ?? "Brouillon"}
                       </p>
                     </Link>
                     <p className="mt-1 text-xs text-zinc-500">
@@ -1265,7 +1268,7 @@ function DocumentsTable({
                         <button
                           type="button"
                           onClick={() => toggleInvoiceDetails(document.id)}
-                          aria-label={`Voir le suivi du paiement de ${document.documentNumber}`}
+                          aria-label={`Voir le suivi du paiement de ${document.documentNumber ?? "ce brouillon"}`}
                           aria-expanded={selectedInvoiceId === document.id}
                           className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ui-primary hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary"
                         >
@@ -1358,7 +1361,7 @@ function DocumentsTable({
             <p className="mt-3 text-sm text-ui-secondary">
               Confirmez que la facture{" "}
               <span className="font-semibold text-zinc-800">
-                {manualPaymentDocument.documentNumber}
+                {manualPaymentDocument.documentNumber ?? "Brouillon"}
               </span>{" "}
               a été réglée manuellement.
             </p>
@@ -1410,7 +1413,7 @@ function DocumentsTable({
             </p>
             <ul className="mt-3 min-h-0 flex-1 list-disc space-y-1 overflow-y-auto pl-5 text-sm font-semibold text-zinc-800">
               {documentsToDelete.map((document) => (
-                <li key={document.id}>{document.documentNumber}</li>
+                <li key={document.id}>{document.documentNumber ?? "Brouillon"}</li>
               ))}
             </ul>
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

@@ -94,6 +94,9 @@ function AddLineItemDialog({
     discountValue,
   );
   const discountIsValid = discountedUnitPrice !== null;
+  const lineValuesAreValid = Number.isInteger(lineItemDetails.quantity) && lineItemDetails.quantity > 0 &&
+    Number.isFinite(lineItemDetails.unitPrice) && lineItemDetails.unitPrice >= 0 &&
+    Number.isFinite(lineItemDetails.taxRate) && lineItemDetails.taxRate >= 0 && lineItemDetails.taxRate <= 100;
 
   function handleServiceSelect(serviceId: string) {
     setSelectedServiceId(serviceId);
@@ -111,6 +114,8 @@ function AddLineItemDialog({
 
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
+    if (["quantity", "unitPrice", "taxRate"].includes(name) &&
+      (!Number.isFinite(Number(value)) || Number(value) < 0)) return;
     setLineItemDetails((previous) => ({
       ...previous,
       [name]: ["quantity", "unitPrice", "taxRate"].includes(name) ? Number(value) : value,
@@ -119,7 +124,7 @@ function AddLineItemDialog({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (discountedUnitPrice === null) return;
+    if (discountedUnitPrice === null || !lineValuesAreValid) return;
     const discountedLineItem = { ...lineItemDetails, unitPrice: discountedUnitPrice };
     if (lineItemToModify) {
       onEditLineItem(discountedLineItem, lineItemToModify.index ?? 0);
@@ -191,11 +196,11 @@ function AddLineItemDialog({
           <div className="grid gap-4 rounded-ui-control bg-ui-primary-soft/40 p-4 sm:grid-cols-2">
             <div>
               <label htmlFor="line-quantity" className={labelClass}>Quantité</label>
-              <input id="line-quantity" type="number" name="quantity" value={lineItemDetails.quantity} onChange={handleChange} className={fieldClass} />
+              <input id="line-quantity" type="number" name="quantity" min={1} step={1} required value={lineItemDetails.quantity} onChange={handleChange} className={fieldClass} />
             </div>
             <div>
               <label htmlFor="line-unit-price" className={labelClass}>Prix unitaire (€)</label>
-              <input id="line-unit-price" type="number" name="unitPrice" step="0.01" value={lineItemDetails.unitPrice} onChange={handleChange} className={fieldClass} />
+              <input id="line-unit-price" type="number" name="unitPrice" min={0} step="0.01" required value={lineItemDetails.unitPrice} onChange={handleChange} className={fieldClass} />
             </div>
             <div>
               <label htmlFor="line-unit" className={labelClass}>Unité</label>
@@ -203,7 +208,7 @@ function AddLineItemDialog({
             </div>
             <div>
               <label htmlFor="line-tax-rate" className={labelClass}>TVA (%)</label>
-              <input id="line-tax-rate" type="number" name="taxRate" min={0} max={100} step="0.01" value={lineItemDetails.taxRate} onChange={handleChange} className={fieldClass} />
+              <input id="line-tax-rate" type="number" name="taxRate" min={0} max={100} step="0.01" required value={lineItemDetails.taxRate} onChange={handleChange} className={fieldClass} />
             </div>
           </div>
 
@@ -228,9 +233,10 @@ function AddLineItemDialog({
             </p>
           </fieldset>
 
+          {!lineValuesAreValid && <p role="alert" className="text-xs text-ui-danger">La quantité doit être supérieure à zéro ; le prix unitaire et la TVA ne peuvent pas être négatifs.</p>}
           <div className="flex flex-wrap justify-end gap-2 border-t border-ui-border pt-5">
             <button type="button" onClick={onClose} className="min-h-10 rounded-ui-control border border-ui-border px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">Annuler</button>
-            <button type="submit" disabled={!discountIsValid} className="min-h-10 rounded-ui-control bg-ui-primary px-5 py-2 text-sm font-semibold text-white hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={!discountIsValid || !lineValuesAreValid} className="min-h-10 rounded-ui-control bg-ui-primary px-5 py-2 text-sm font-semibold text-white hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50">
               {lineItemToModify ? "Enregistrer les modifications" : "Ajouter"}
             </button>
           </div>

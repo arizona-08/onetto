@@ -38,7 +38,7 @@ export function PaymentGauge({ document }: { document: Document }) {
       <div
         className="mt-1.5 h-2 overflow-hidden rounded-full bg-ui-border"
         role="progressbar"
-        aria-label={`Paiement de ${document.documentNumber}${instalments ? `, ${instalments.filter((item) => item.instalmentStatus === "SUCCESS").length} échéance(s) réglée(s) sur ${instalments.length}` : ""}`}
+        aria-label={`Paiement de ${document.documentNumber ?? "ce brouillon"}${instalments ? `, ${instalments.filter((item) => item.instalmentStatus === "SUCCESS").length} échéance(s) réglée(s) sur ${instalments.length}` : ""}`}
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
@@ -78,14 +78,14 @@ export default function InvoicePaymentDetails({
 
   return (
     <section
-      aria-label={`Suivi du paiement de ${document.documentNumber}`}
+      aria-label={`Suivi du paiement de ${document.documentNumber ?? "ce brouillon"}`}
       className={isSidebar ? "space-y-5" : "mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"}
     >
       <div className="rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="font-title text-xl font-semibold text-ui-text">
-              {document.documentNumber}
+              {document.documentNumber ?? "Brouillon"}
             </h3>
             <p className="mt-1 truncate text-sm text-ui-secondary">
               {document.clientName}

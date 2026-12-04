@@ -112,7 +112,7 @@ export default function DocumentDetailsSidebar({ document }: { document: Documen
         <h2 className="flex items-center gap-2 font-title text-base font-semibold text-ui-text"><FileText className="h-4 w-4 text-ui-primary" aria-hidden="true" />Détails</h2>
         <dl className="mt-3 text-sm">
           <DetailRow label="Type" value={document.contractStageInvoice?.kind === "DEPOSIT" ? "Facture d’acompte" : document.contractStageInvoice?.kind === "BALANCE" ? "Facture de solde" : isInvoice ? "Facture" : "Devis"} />
-          <DetailRow label="Numéro" value={document.documentNumber} />
+          <DetailRow label="Numéro" value={document.documentNumber ?? "Brouillon"} />
           <DetailRow label={isInvoice ? "Date d’émission" : "Date du devis"} value={formatDate(document.sentAt ?? document.createdAt)} />
           <DetailRow label="Date d’échéance" value={formatDate(document.paymentDueAt)} />
           <DetailRow label="Client" value={document.clientName} />

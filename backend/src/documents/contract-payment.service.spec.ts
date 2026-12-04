@@ -121,7 +121,7 @@ describe('ContractPaymentService mandate authorisation', () => {
       amountInCents: 3000,
       cancelledAt: null,
       payment: null,
-      invoice: { id: 'invoice-1', companyId: 'company-1', clientName: 'Alice Client', documentNumber: '#FACT-2099-0010', invoiceStatus: 'PENDING', totalPrice: 30 },
+      invoice: { id: 'invoice-1', companyId: 'company-1', clientName: 'Alice Client', documentNumber: '#FACT-2099-0010', invoiceStatus: 'PENDING', deliveryState: 'DELIVERED', totalPrice: 30 },
       plan: {
         id: 'plan-1',
         ...plan,
@@ -155,7 +155,7 @@ describe('ContractPaymentService mandate authorisation', () => {
     beforeEach(() => {
       prisma.contractPaymentStage.findUnique.mockResolvedValue({
         id: 'stage-1', kind: 'DEPOSIT', sequence: 1, amountInCents: 3000, cancelledAt: null, payment: null,
-        invoice: { id: 'invoice-1', companyId: 'company-1', invoiceStatus: 'PENDING', totalPrice: 30 },
+        invoice: { id: 'invoice-1', companyId: 'company-1', invoiceStatus: 'PENDING', deliveryState: 'DELIVERED', totalPrice: 30 },
         plan: {
           ...plan, acceptedAt: new Date(), providerMandateId: 'MD1', mandateStatus: 'PENDING',
           estimate: { companyId: 'company-1', estimateStatus: 'ACCEPTED', company: { ownerId: 'user-1', status: 'ACTIVE', companyUsers: [] } },

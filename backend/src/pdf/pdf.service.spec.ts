@@ -54,6 +54,14 @@ describe('PdfService', () => {
     expect(pdf.subarray(0, 4).toString()).toBe('%PDF');
     expect(pdf.length).toBeGreaterThan(1_000);
 
+    const draftPdf = await pdfService.generate({
+      ...invoice,
+      documentNumber: null,
+      sentAt: null,
+      services: [...invoice.services],
+    });
+    expect(draftPdf.subarray(0, 4).toString()).toBe('%PDF');
+
     const logo = await sharp({
       create: { width: 120, height: 40, channels: 4, background: '#454ade' },
     })

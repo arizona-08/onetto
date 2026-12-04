@@ -60,7 +60,6 @@ function setup() {
   Object.defineProperty(service, 'getActiveCompanyId', {
     value: () => Promise.resolve('company-1'),
   });
-  service.createDocumentNumber = () => Promise.resolve('#DEV-2026-0001');
   return { prisma, planAccess, service };
 }
 
@@ -88,10 +87,39 @@ const quote: CreateDocumentDto = {
 };
 
 describe('Devis à paiement en plusieurs fois', () => {
+  it.each([
+    ['quantité', { quantity: -1 }],
+    ['prix unitaire', { unitPrice: -1 }],
+    ['TVA', { taxRate: -1 }],
+  ])('refuse une ligne avec %s négatif avant toute écriture', async (_label, invalidValue) => {
+    const { prisma, service } = setup();
+    const invalidQuote = {
+      ...quote,
+      lineItems: [{ ...quote.lineItems[0], ...invalidValue }],
+    };
+
+    await expect(service.createDocument(invalidQuote, {} as never))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.document.create).not.toHaveBeenCalled();
+  });
+
+  it('refuse une modification de brouillon avec un prix négatif', async () => {
+    const { prisma, service } = setup();
+    await expect(service.updateDraftDocument('document-1', {
+      ...quote,
+      lineItems: [{ ...quote.lineItems[0], unitPrice: -0.01 }],
+    }, {} as never)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.document.update).not.toHaveBeenCalled();
+  });
+
   it('enregistre le choix sur le devis sans créer d’échéancier opérationnel', async () => {
     const { prisma, planAccess, service } = setup();
 
     await service.createDocument(quote, {} as never);
+
+    expect(prisma.document.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.not.objectContaining({ documentNumber: expect.anything() }),
+    }));
 
     expect(planAccess.assertFeatureAvailable).toHaveBeenCalledWith(
       'company-1',

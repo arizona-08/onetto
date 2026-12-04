@@ -15,7 +15,7 @@ interface DocumentPreviewProps {
   lineItems: ServiceLineItem[];
   documentDates: DocumentDates;
   creationDate: string;
-  documentNumber?: string;
+  documentNumber?: string | null;
   paymentMode?: "ONE_TIME" | "INSTALMENTS";
   numberOfInstalments?: 2 | 3;
   depositPlan?: DepositPlanInput | null;
@@ -65,7 +65,7 @@ function DocumentPreview({
               <h2 className="font-title text-3xl font-semibold uppercase tracking-tight text-ui-text sm:text-4xl">
                 {type === "invoice" ? "FACTURE" : "DEVIS"}
               </h2>
-              <p className="mt-1 text-xs text-ui-secondary">{documentNumber ? `N° ${documentNumber}` : "Numéro attribué à l’enregistrement"}</p>
+              <p className="mt-1 text-xs text-ui-secondary">{documentNumber ? `N° ${documentNumber}` : "Brouillon — sans numéro"}</p>
             </div>
           </div>
 

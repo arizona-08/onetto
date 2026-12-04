@@ -258,10 +258,6 @@ describe('DocumentService', () => {
         documentService: { create: jest.fn() },
       }),
     );
-    jest
-      .spyOn(service, 'createDocumentNumber')
-      .mockResolvedValue('#FACT-2026-0002');
-
     await service.convertEstimateToInvoice(acceptedEstimate.id, user);
 
     expect(prisma.document.create).toHaveBeenCalledWith(

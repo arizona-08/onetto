@@ -91,6 +91,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   const isDraftInvoice =
     document.type === "INVOICE" && document.invoiceStatus === "DRAFT";
+  const canRetryDelivery = document.deliveryState === "FAILED";
   const isRejectedInvoice =
     document.type === "INVOICE" && document.invoiceStatus === "REJECTED";
   const canResendPaymentLink = document.type === "INVOICE" &&
@@ -185,7 +186,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
     setIsSending(true);
     let response;
     try {
-      if (isDraftEstimate || isDraftInvoice) {
+      if (isDraftEstimate || isDraftInvoice || canRetryDelivery) {
         response = await sendDocumentToClient(document.id);
       }
     } finally {
@@ -396,7 +397,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
       const url = URL.createObjectURL(pdf);
       const link = window.document.createElement("a");
       link.href = url;
-      link.download = `${document.type === "INVOICE" ? "facture" : "devis"}-${document.documentNumber}.pdf`;
+      link.download = `${document.type === "INVOICE" ? "facture" : "devis"}-${document.documentNumber ?? `brouillon-${document.id}`}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -469,7 +470,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
       <div className="flex items-center justify-between gap-4">
         <h1 className="max-w-xl text-2xl font-semibold font-title text-zinc-900">
           Détails {isEstimate ? "du devis" : document.contractStageInvoice?.kind === "DEPOSIT" ? "de la facture d’acompte" : document.contractStageInvoice?.kind === "BALANCE" ? "de la facture finale" : "de la facture"}{" "}
-          <span className="whitespace-nowrap">{document.documentNumber}</span>
+          <span className="whitespace-nowrap">{document.documentNumber ?? "Brouillon"}</span>
         </h1>
         <div ref={moreActionsRef} className="relative shrink-0">
           <button
@@ -539,6 +540,16 @@ function ShowDocument({ document }: ShowDocumentProps) {
           )}
         </div>
       </div>
+      {document.deliveryState === "UNCERTAIN" && (
+        <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          L’envoi de ce document doit être vérifié avant toute nouvelle tentative.
+        </p>
+      )}
+      {document.deliveryState === "FAILED" && (
+        <p role="alert" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Le document a été émis avec son numéro définitif, mais son envoi a échoué. Vous pouvez réessayer sans changer son numéro.
+        </p>
+      )}
       {document.contractStageInvoice && document.sourceDocumentId && (
         <Link href={`/documents/${document.sourceDocumentId}`} className="mt-3 inline-block text-sm font-medium text-primary underline">
           Voir le devis et les autres jalons
@@ -602,7 +613,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
               {isSendingB2B ? "Transmission…" : "Transmettre à SuperPDP"}
             </button>
           )}
-          {(isDraftEstimate || isDraftInvoice) && (
+          {(isDraftEstimate || isDraftInvoice || canRetryDelivery) && (
             <div className="flex flex-col items-center gap-2">
               <button
                 disabled={isSendingBlocked || isSending}
@@ -616,7 +627,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                   </>
                 ) : (
                   <>
-                    Confirmer et envoyer <Send aria-hidden="true" />
+                    {canRetryDelivery ? "Réessayer l’envoi" : "Confirmer et envoyer"} <Send aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -695,7 +706,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                 {isAcceptedEstimate && !document.contractPaymentPlan?.cancelledAt && (stage.invoice ? (
                   <div className="mt-3 space-y-2">
                     <Link href={`/documents/${stage.invoice.id}`} className="inline-block text-sm font-semibold text-primary underline">
-                      {stage.invoice.documentNumber} · {stage.invoice.invoiceStatus === "DRAFT" ? "brouillon" : stage.invoice.invoiceStatus === "PAID" || stage.invoice.invoiceStatus === "PAID_MANUALLY" ? "payée" : "à régler"}
+                      {stage.invoice.documentNumber ?? "Brouillon"} · {stage.invoice.invoiceStatus === "DRAFT" ? "brouillon" : stage.invoice.invoiceStatus === "PAID" || stage.invoice.invoiceStatus === "PAID_MANUALLY" ? "payée" : "à régler"}
                     </Link>
                     {stage.payment && <p className="text-xs text-zinc-600">Prélèvement : {stage.payment.status === "SUCCESS" ? "encaissé" : stage.payment.status === "FAILED" ? "échoué" : stage.payment.status === "UNCERTAIN" ? "à vérifier" : "en cours"}{stage.payment.chargeDate ? ` · prévu le ${new Date(stage.payment.chargeDate).toLocaleDateString("fr-FR")}` : ""}</p>}
                     {stage.payment?.needsAccountingReview && <p className="text-xs font-semibold text-red-700">Échec tardif ou double règlement : une vérification comptable et déclarative est nécessaire.</p>}
@@ -708,20 +719,20 @@ function ShowDocument({ document }: ShowDocumentProps) {
                     {stage.payment?.status === "FAILED" && !stage.payment.automaticRetryScheduled && !stage.payment.manualRetryRequestedAt && !stage.payment.manualSettlementAt && (
                       <button type="button" onClick={() => void markStagePaidManually(stage.id)} className="block text-sm font-medium text-primary underline">Enregistrer un règlement manuel</button>
                     )}
-                    {stage.invoice.invoiceStatus === "PENDING" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
+                    {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <button type="button" disabled={isSendingBlocked} onClick={() => void openStagePayment(stage.id)} className="block rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{document.contractPaymentPlan?.mandateStatus === "ACTIVE" ? "Déclencher le prélèvement" : "Vérifier le mandat et déclencher"}</button>
                     )}
-                    {stage.invoice.invoiceStatus === "PENDING" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
+                    {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <p className="text-xs text-amber-800">Le client doit autoriser le mandat SEPA avant que le prélèvement puisse être déclenché.</p>
                     )}
-                    {stage.invoice.invoiceStatus === "DRAFT" && stage.invoice.sentAt && (
+                    {(stage.invoice.deliveryState === "UNCERTAIN" || stage.invoice.deliveryState === "IN_PROGRESS") && (
                       <p className="text-xs text-amber-800">L’envoi de cette facture doit être vérifié avant de relancer le prélèvement.</p>
                     )}
-                    {stage.invoice.invoiceStatus === "DRAFT" && !stage.invoice.sentAt && !stage.payment && (
+                    {(stage.invoice.invoiceStatus === "DRAFT" || stage.invoice.deliveryState === "FAILED") && !stage.payment && (
                       <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
                         onClick={() => void prepareStageInvoice(stage.id)}
                         className="block rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
-                        {preparingStageId === stage.id ? "Envoi et prélèvement…" : "Envoyer et déclencher le prélèvement"}
+                        {preparingStageId === stage.id ? "Envoi et prélèvement…" : stage.invoice.deliveryState === "FAILED" ? "Réessayer l’envoi et déclencher" : "Envoyer et déclencher le prélèvement"}
                       </button>
                     )}
                   </div>

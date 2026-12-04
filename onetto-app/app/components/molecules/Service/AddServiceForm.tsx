@@ -26,6 +26,8 @@ export default function AddServiceForm({
 }: AddServiceFormProps) {
   const [previewService, setPreviewService] = React.useState<Service>(serviceToEdit ?? emptyService);
   const [isSaving, setIsSaving] = React.useState(false);
+  const pricingIsValid = Number.isFinite(previewService.unitPrice) && previewService.unitPrice >= 0 &&
+    Number.isFinite(previewService.taxRate) && previewService.taxRate >= 0;
 
   function closeForm() {
     setIsActive(false);
@@ -34,12 +36,18 @@ export default function AddServiceForm({
   }
 
   function handleServiceChange(field: keyof Service, value: string | number) {
+    if (field === "unitPrice" || field === "taxRate") {
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed) || parsed < 0) return;
+      setPreviewService((previous) => ({ ...previous, [field]: parsed }));
+      return;
+    }
     setPreviewService((previous) => ({ ...previous, [field]: value }));
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSaving) return;
+    if (isSaving || !pricingIsValid) return;
     setIsSaving(true);
     try {
       const isSaved = serviceToEdit
@@ -114,9 +122,10 @@ export default function AddServiceForm({
             </div>
           </div>
 
+          {!pricingIsValid && <p role="alert" className="mt-4 text-sm text-ui-danger">Le prix unitaire et la TVA ne peuvent pas être négatifs.</p>}
           <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-ui-border pt-5">
             <button type="button" onClick={closeForm} className="rounded-ui-control border border-ui-border px-4 py-2 text-sm font-medium text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">Annuler</button>
-            <button type="submit" disabled={isSaving} className="inline-flex items-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-60">
+            <button type="submit" disabled={isSaving || !pricingIsValid} className="inline-flex items-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-60">
               {isSaving && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {serviceToEdit ? "Enregistrer les modifications" : "Enregistrer le produit ou service"}
             </button>

@@ -419,6 +419,7 @@ export class CompaniesService {
     userId: string,
     data: CreateCompanyServiceDto,
   ) {
+    this.assertValidServicePricing(data.unitPrice, data.taxRate);
     const companyId = await this.getActiveCompanyIdForUser(userId);
     await this.ensureCompanyCatalogIsEditable(companyId);
 
@@ -451,6 +452,7 @@ export class CompaniesService {
 
     const unitPrice = data.unitPrice ?? existingService.unitPrice;
     const taxRate = data.taxRate ?? existingService.taxRate ?? 0;
+    this.assertValidServicePricing(unitPrice, taxRate);
 
     return this.prismaService.companyService.update({
       where: { id: serviceId },
@@ -573,6 +575,13 @@ export class CompaniesService {
       throw new BadRequestException(
         'Le catalogue d’une entreprise fermée ne peut pas être modifié.',
       );
+    }
+  }
+
+  private assertValidServicePricing(unitPrice: number, taxRate?: number) {
+    if (!Number.isFinite(unitPrice) || unitPrice < 0 ||
+      (taxRate != null && (!Number.isFinite(taxRate) || taxRate < 0))) {
+      throw new BadRequestException('Le prix unitaire et la TVA ne peuvent pas être négatifs.');
     }
   }
 

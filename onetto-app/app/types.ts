@@ -45,7 +45,8 @@ export type DepositPlanInput = {
 export type Document = {
   id: string;
   companyId: string;
-  documentNumber: string;
+  documentNumber: string | null;
+  deliveryState?: "NOT_STARTED" | "IN_PROGRESS" | "FAILED" | "UNCERTAIN" | "DELIVERED";
   versionNumber: number;
   isLastVersion: boolean;
   type: "INVOICE" | "ESTIMATE";
@@ -109,6 +110,7 @@ export type Document = {
         id: string;
         documentNumber: string | null;
         invoiceStatus: string;
+        deliveryState?: "NOT_STARTED" | "IN_PROGRESS" | "FAILED" | "UNCERTAIN" | "DELIVERED";
         totalPrice: number;
         sentAt?: string | null;
       } | null;

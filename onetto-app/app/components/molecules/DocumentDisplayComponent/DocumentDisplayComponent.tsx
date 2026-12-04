@@ -111,7 +111,7 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
               <h1 className="font-title text-3xl font-semibold uppercase tracking-tight text-ui-text sm:text-4xl">
                 {isInvoice ? "FACTURE" : "DEVIS"}
               </h1>
-              <p className="mt-1 break-all text-sm font-medium text-ui-secondary">N° {document.documentNumber}</p>
+              <p className="mt-1 break-all text-sm font-medium text-ui-secondary">{document.documentNumber ? `N° ${document.documentNumber}` : "Brouillon — sans numéro"}</p>
               {document.contractStageInvoice && <p className="mt-1 text-xs font-semibold text-ui-primary">{deposit ? depositLabel : "Facture de solde"}</p>}
             </div>
           </div>

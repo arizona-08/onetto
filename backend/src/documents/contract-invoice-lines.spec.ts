@@ -6,6 +6,17 @@ const deposits = [
 ];
 
 describe('contract invoice lines', () => {
+  it.each([
+    { quantity: -1 },
+    { unitPrice: -1 },
+    { taxRate: -1 },
+  ])('refuses a negative value from an existing estimate before creating a stage invoice', (invalid) => {
+    expect(() => buildContractInvoiceLines([{
+      description: 'Service', quantity: 1, unitPrice: 100, taxRate: 20,
+      itemType: 'SERVICES', ...invalid,
+    }], 12000, deposits, 0)).toThrow();
+  });
+
   it('keeps the agreed gross total across two deposits and a balance', () => {
     const source = [
       { description: 'Service', unitPrice: 1000, quantity: 1, taxRate: 20, itemType: 'SERVICES' as const },

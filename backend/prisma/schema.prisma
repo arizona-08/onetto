@@ -197,6 +197,7 @@ model Company {
   b2bInvoiceFormat          B2BInvoiceFormat @default(UBL)
 
   documents                      Document[]
+  documentNumberCounters         DocumentNumberCounter[]
   logo                           CompanyLogo?
   owner                          User                            @relation(fields: [ownerId], references: [id])
   companyUsers                   CompanyUser[]
@@ -389,7 +390,9 @@ model Document {
   totalPrice              Float
   createdAt               DateTime                          @default(now())
   sentAt                  DateTime?
+  deliveryState           DocumentDeliveryState             @default(NOT_STARTED)
   documentNumber          String?
+  versionGroupId          String?
   versionNumber           Int                               @default(1)
   isLastVersion           Boolean                           @default(true)
   isFromEstimate          Boolean?                          @default(true)
@@ -427,6 +430,17 @@ model Document {
   contractStageInvoice          ContractPaymentStage?         @relation("ContractStageInvoice")
 
   @@unique([companyId, documentNumber, versionNumber])
+  @@unique([versionGroupId, versionNumber])
+}
+
+model DocumentNumberCounter {
+  companyId  String
+  type       DocumentType
+  year       Int
+  lastNumber Int          @default(0)
+  company    Company      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@id([companyId, type, year])
 }
 
 enum ElectronicInvoiceClientType {
@@ -456,6 +470,14 @@ enum CompanyVatExigibility {
 enum DocumentType {
   ESTIMATE
   INVOICE
+}
+
+enum DocumentDeliveryState {
+  NOT_STARTED
+  IN_PROGRESS
+  FAILED
+  UNCERTAIN
+  DELIVERED
 }
 
 enum InvoiceStatus {

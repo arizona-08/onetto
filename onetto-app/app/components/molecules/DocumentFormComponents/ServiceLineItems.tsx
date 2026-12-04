@@ -71,8 +71,10 @@ function ServiceLineItems({
     field: "quantity" | "unitPrice" | "taxRate",
     value: string,
   ) {
+    const numericValue = Number(value);
+    if (!Number.isFinite(numericValue) || numericValue < 0) return;
     onLineItemsChange(lineItems.map((item, itemIndex) =>
-      itemIndex === index ? { ...item, [field]: Number(value) } : item,
+      itemIndex === index ? { ...item, [field]: numericValue } : item,
     ));
   }
 
