@@ -22,7 +22,7 @@ const instalmentStatus: Record<
   OVERDUE: { label: "En retard", className: "text-ui-danger" },
 };
 
-export function PaymentGauge({ document }: { document: Document }) {
+export function PaymentGauge({ document, className = "min-w-32 max-w-48" }: { document: Document; className?: string }) {
   const { collected, total, percent, instalments } =
     getInvoicePaymentSummary(document);
 
@@ -31,7 +31,7 @@ export function PaymentGauge({ document }: { document: Document }) {
   }
 
   return (
-    <div className="min-w-32 max-w-48">
+    <div className={className}>
       <p className="whitespace-nowrap text-xs font-medium text-ui-text">
         {formatCurrency(collected)} / {formatCurrency(total)}
       </p>
@@ -64,7 +64,7 @@ export default function InvoicePaymentDetails({
   onClose?: () => void;
   statusLabel: string;
   statusDotClassName: string;
-  layout?: "table" | "sidebar";
+  layout?: "table" | "sidebar" | "embedded";
 }) {
   const summary = getInvoicePaymentSummary(document);
   const isInstalments =
@@ -75,12 +75,14 @@ export default function InvoicePaymentDetails({
   const instalmentCount =
     summary.instalments?.length ?? document.invoicePaymentMode?.numberOfInstalments;
   const isSidebar = layout === "sidebar";
+  const isEmbedded = layout === "embedded";
 
   return (
     <section
       aria-label={`Suivi du paiement de ${document.documentNumber ?? "ce brouillon"}`}
-      className={isSidebar ? "space-y-5" : "mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"}
+      className={isSidebar ? "space-y-5" : isEmbedded ? "block" : "mt-5 grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]"}
     >
+      {!isEmbedded && (
       <div className="rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -144,14 +146,15 @@ export default function InvoicePaymentDetails({
           </Link>
         )}
       </div>
+      )}
 
-      <div className="rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card sm:p-6">
+      <div className={isEmbedded ? "rounded-ui-control bg-ui-subtle p-4 sm:p-5" : "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card sm:p-6"}>
         <h3 className="font-title text-lg font-semibold text-ui-text">
           {isInstalments ? "Échéancier et paiements" : "Détails du paiement"}
         </h3>
         {summary.instalments?.length ? (
           <>
-            <ol className="mt-4 divide-y divide-ui-border">
+            <ol className={isEmbedded ? "mt-4 space-y-3" : "mt-4 divide-y divide-ui-border"}>
               {summary.instalments.map((instalment) => {
                 const status = instalmentStatus[instalment.instalmentStatus];
                 const settled = instalment.instalmentStatus === "SUCCESS";
@@ -189,6 +192,14 @@ export default function InvoicePaymentDetails({
                   ? "Le règlement de cette facture est confirmé."
                   : `Date d’échéance : ${formatDate(document.paymentDueAt)}.`}
             </p>
+          </div>
+        )}
+        {isEmbedded && (
+          <div className="mt-4 flex items-baseline justify-end gap-3 text-sm">
+            <span className="text-ui-secondary">Reste à encaisser</span>
+            <strong className="font-title text-base text-ui-text">
+              {unpaid === null ? "Indisponible" : formatCurrency(unpaid)}
+            </strong>
           </div>
         )}
       </div>
