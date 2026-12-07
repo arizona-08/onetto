@@ -132,12 +132,12 @@ export default function AddClientForm({
             </div>
           </div>
 
-          <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-ui-border pt-5">
-            <button type="button" onClick={closeForm} className="rounded-ui-control border border-ui-border px-4 py-2 text-sm font-medium text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">Annuler</button>
-            <button type="submit" disabled={isSaving} className="inline-flex items-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-60">
+          <div className="mt-7 flex flex-col gap-2 border-t border-ui-border pt-5 sm:flex-row-reverse">
+            <button type="submit" disabled={isSaving} className="inline-flex w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-60 sm:w-auto">
               {isSaving && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {clientToEdit ? "Enregistrer les modifications" : "Enregistrer le client"}
             </button>
+            <button type="button" onClick={closeForm} className="w-full rounded-ui-control border border-ui-border px-4 py-2 text-sm font-medium text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary sm:w-auto">Annuler</button>
           </div>
         </form>
 

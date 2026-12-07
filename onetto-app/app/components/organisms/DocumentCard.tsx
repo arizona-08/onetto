@@ -36,7 +36,7 @@ function getStatusTone(document: Document, isInvoice: boolean) {
 function DocumentCardHeading({ document, issueLabel }: Pick<DocumentCardProps, "document" | "issueLabel">) {
   return (
     <div className="min-w-0 flex-1">
-      <Link href={`/documents/${document.id}`} className="block break-words font-title text-base font-semibold leading-tight text-ui-text underline decoration-ui-border underline-offset-4 hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary">
+      <Link href={`/documents/${document.id}`} className="block break-words font-title text-sm font-semibold leading-tight tracking-tight text-ui-text underline decoration-ui-border underline-offset-4 hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary">
         {document.documentNumber ?? "Brouillon"}
       </Link>
       <p className="mt-1 truncate text-sm font-medium text-ui-text">{document.clientName}</p>
