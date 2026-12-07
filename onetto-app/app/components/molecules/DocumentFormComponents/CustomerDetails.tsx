@@ -169,6 +169,7 @@ function CustomerDetails({
 
   return (
     <div
+      data-document-section
       className={`${editorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mb-6 rounded-md border border-gray-200 p-4"} ${disabled ? "opacity-50 pointer-events-none" : ""}`}
     >
       <header className="mb-6 flex items-center gap-4">
@@ -180,7 +181,7 @@ function CustomerDetails({
         </h2>
       </header>
 
-      <div className="flex justify-end">
+      <div className="flex justify-end mb-6">
         <div className="flex flex-col items-end">
           {/* client selector */}
           <div

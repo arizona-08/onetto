@@ -112,7 +112,7 @@ function DocumentForm({
         />
       )}
       {showPaymentMode && (
-        <section className={editorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mt-8 w-full max-w-2xl rounded-lg border border-zinc-200 p-5"}>
+        <section data-document-section className={editorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mt-8 w-full max-w-2xl rounded-lg border border-zinc-200 p-5"}>
           <div className="flex items-center gap-2">
             <h2 className="font-title text-lg font-semibold text-ui-text">
               Mode de paiement
