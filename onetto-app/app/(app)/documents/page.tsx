@@ -19,7 +19,12 @@ const emptyStats: InvoiceStats = {
   draft: { count: 0, totalAmount: 0 },
 };
 
-async function DocumentsPage() {
+async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const { type } = await searchParams;
   const [estimatesResponse, invoicesResponse, invoiceStatsResponse] =
     await Promise.all([
       getDocumentsPageServer("ESTIMATE"),
@@ -79,6 +84,7 @@ async function DocumentsPage() {
 
       <DocumentsTypeSwitch
         key={activeCompany?.id ?? "no-active-company"}
+        initialType={type === "estimates" ? "estimates" : "invoices"}
         notice={
           activeCompany?.status === "CLOSED" && (
             <div className="mt-4 rounded-lg border border-red-100 bg-red-50/70 p-4 text-sm text-zinc-700">

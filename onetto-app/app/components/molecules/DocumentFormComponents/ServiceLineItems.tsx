@@ -198,8 +198,8 @@ function ServiceLineItems({
                           <span className="text-ui-secondary">%</span>
                         </div>
                       </td>
-                      <td className="px-1.5 py-3 whitespace-nowrap">{totalHT} €</td>
-                      <td className="px-1.5 py-3 font-semibold whitespace-nowrap">{totalTTC} €</td>
+                      <td className="px-1.5 py-3 whitespace-nowrap">{formatCurrency(totalHT)}</td>
+                      <td className="px-1.5 py-3 font-semibold whitespace-nowrap">{formatCurrency(totalTTC)}</td>
                       <td className="px-1.5 py-3">{renderActions(lineItem, index)}</td>
                     </tr>
                   );

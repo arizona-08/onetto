@@ -705,7 +705,18 @@ export class DocumentService {
                 plan: { select: { mandateStatus: true, stages: { select: { kind: true } } } },
               },
             },
-            contractPaymentPlan: { select: { id: true } },
+            contractPaymentPlan: {
+              select: {
+                id: true,
+                cancelledAt: true,
+                stages: {
+                  select: {
+                    cancelledAt: true,
+                    invoice: { select: { invoiceStatus: true, deliveryState: true } },
+                  },
+                },
+              },
+            },
             convertedDocuments: {
               where: { type: 'INVOICE' },
               select: { id: true },
@@ -766,7 +777,18 @@ export class DocumentService {
               plan: { select: { mandateStatus: true, stages: { select: { kind: true } } } },
             },
           },
-          contractPaymentPlan: { select: { id: true } },
+          contractPaymentPlan: {
+            select: {
+              id: true,
+              cancelledAt: true,
+              stages: {
+                select: {
+                  cancelledAt: true,
+                  invoice: { select: { invoiceStatus: true, deliveryState: true } },
+                },
+              },
+            },
+          },
           convertedDocuments: {
             where: { type: 'INVOICE' },
             select: { id: true },
@@ -2194,9 +2216,7 @@ export class DocumentService {
       )) {
         throw new BadRequestException('Les factures d’acompte doivent être encaissées avant l’émission de la facture finale.');
       }
-      const company = isInvoice
-        ? await this.getInvoiceCompany(document.companyId)
-        : null;
+      const company = await this.getInvoiceCompany(document.companyId);
       const paymentDetails = isInvoice && !contractStage
         ? await this.getPaymentModeDetails(document.id)
         : null;
@@ -2245,20 +2265,16 @@ export class DocumentService {
           )
         : undefined;
 
-      const invoicePdf = isInvoice
-        ? await this.pdfService.generate({
-            ...numberedDocument,
-            company: company!,
-          })
-        : null;
+      const documentPdf = await this.pdfService.generate({
+        ...numberedDocument,
+        company,
+      });
 
       if (isInvoice) {
         await this.facturXService.archive(document.id, user);
-        await this.storeDocumentPdf(
-          document.id,
-          document.companyId,
-          invoicePdf!,
-        );
+      }
+      await this.storeDocumentPdf(document.id, document.companyId, documentPdf);
+      if (isInvoice) {
         await this.markInvoiceAsDelivered(document.id, document.totalPrice, issued.sentAt!);
       }
 
@@ -2270,8 +2286,8 @@ export class DocumentService {
             estimateNumber: contractStage.plan.estimate.documentNumber,
             totalPrice: document.totalPrice,
             paymentDueAt: document.paymentDueAt,
-            companyName: company!.name,
-            companyEmail: company!.email,
+            companyName: company.name,
+            companyEmail: company.email,
           })
         : isInvoice
         ? this.mailService.createInvoiceMail({
@@ -2279,8 +2295,8 @@ export class DocumentService {
             documentNumber: numberedDocument.documentNumber,
             totalPrice: document.totalPrice,
             paymentDueAt: document.paymentDueAt,
-            companyName: company!.name,
-            companyEmail: company!.email,
+            companyName: company.name,
+            companyEmail: company.email,
             paymentLink: paymentLink!,
           })
         : this.mailService.createEstimateMail({
@@ -2296,15 +2312,14 @@ export class DocumentService {
       await this.mailService.sendMail({
         to: document.clientEmail,
         ...mailContent,
-        attachments: invoicePdf
-          ? [
-              this.createInvoiceAttachment(
-                document.id,
-                numberedDocument.documentNumber,
-                invoicePdf,
-              ),
-            ]
-          : undefined,
+        attachments: [
+          this.createDocumentAttachment(
+            document.id,
+            numberedDocument.documentNumber,
+            documentPdf,
+            isInvoice ? 'facture' : 'devis',
+          ),
+        ],
       });
 
       await this.prismaService.document.update({
@@ -2504,7 +2519,7 @@ export class DocumentService {
         to: document.clientEmail,
         ...mailContent,
         attachments: [
-          this.createInvoiceAttachment(
+          this.createDocumentAttachment(
             document.id,
             document.documentNumber,
             invoicePdf,
@@ -2584,7 +2599,7 @@ export class DocumentService {
       to: document.clientEmail,
       ...mailContent,
       attachments: [
-        this.createInvoiceAttachment(
+        this.createDocumentAttachment(
           document.id,
           document.documentNumber,
           invoicePdf,
@@ -2893,7 +2908,7 @@ export class DocumentService {
 
     if (!company) {
       throw new BadRequestException(
-        'Entreprise introuvable pour cette facture.',
+        'Entreprise introuvable pour ce document.',
       );
     }
 
@@ -2927,16 +2942,17 @@ export class DocumentService {
     }
   }
 
-  private createInvoiceAttachment(
+  private createDocumentAttachment(
     documentId: string,
     documentNumber: string | null,
     content: Buffer,
+    kind: 'facture' | 'devis' = 'facture',
   ) {
     const safeNumber =
       documentNumber?.replace(/[^a-zA-Z0-9]/g, '') ?? documentId;
 
     return {
-      filename: `facture-${safeNumber}.pdf`,
+      filename: `${kind}-${safeNumber}.pdf`,
       content,
       contentType: 'application/pdf',
     };

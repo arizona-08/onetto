@@ -14,6 +14,7 @@ import {
   syncB2BInvoiceWithSuperPdp,
 } from "@/lib/documents/document";
 import {
+  ArrowLeft,
   Download,
   Edit,
   Ellipsis,
@@ -467,6 +468,15 @@ function ShowDocument({ document }: ShowDocumentProps) {
 
   return (
     <div className="p-0 sm:p-3 lg:p-5">
+      {isEstimate && (
+        <Link
+          href="/documents?type=estimates"
+          className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-ui-primary hover:text-ui-primary-hover focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Retour à la liste des devis
+        </Link>
+      )}
       <div className="flex items-center justify-between gap-4">
         <h1 className="max-w-xl text-2xl font-semibold font-title text-zinc-900">
           Détails {isEstimate ? "du devis" : document.contractStageInvoice?.kind === "DEPOSIT" ? "de la facture d’acompte" : document.contractStageInvoice?.kind === "BALANCE" ? "de la facture finale" : "de la facture"}{" "}

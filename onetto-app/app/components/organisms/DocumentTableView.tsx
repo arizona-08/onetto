@@ -7,6 +7,7 @@ import type { Document } from "@/app/types";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
+import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -34,6 +35,7 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
   const nextDueDate = payment?.nextInstalment?.dueDate
     ?? (isInvoice && !["PAID", "PAID_MANUALLY", "DRAFT"].includes(document.invoiceStatus) ? document.paymentDueAt : null);
   const presentation = props.status(document);
+  const remainingEstimateInvoices = isInvoice ? null : getRemainingEstimateInvoices(document);
 
   return (
     <>
@@ -81,6 +83,13 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
             ) : <span aria-label="Aucune échéance à venir">—</span>}
           </td>
         )}
+        {!isInvoice && (
+          <td className="whitespace-nowrap px-4 py-4 text-sm text-ui-secondary">
+            {remainingEstimateInvoices === null ? "—" : (
+              <span className="font-semibold">{formatRemainingEstimateInvoices(remainingEstimateInvoices)}</span>
+            )}
+          </td>
+        )}
         <td className="px-4 py-4">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-ui-secondary">
             <span className={`h-2 w-2 rounded-full ${presentation.dotClassName}`} aria-hidden="true" />{presentation.label}
@@ -113,7 +122,7 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
 export default function DocumentTableView(props: DocumentTableViewProps) {
   return (
     <div className="mt-3 hidden overflow-x-auto rounded-ui-card border border-ui-border bg-ui-surface shadow-ui-card min-[1450px]:block">
-      <table className={`${props.isInvoice ? "min-w-[1100px]" : "min-w-[760px]"} w-full border-collapse text-left`}>
+      <table className={`${props.isInvoice ? "min-w-[1100px]" : "min-w-[920px]"} w-full border-collapse text-left`}>
         <thead className="bg-ui-subtle text-xs uppercase tracking-wide text-ui-secondary">
           <tr>
             <th className="w-12 px-4 py-4"><input type="checkbox" aria-label="Sélectionner tous les documents de cette page" checked={props.allChecked} onChange={props.onCheckAll} className="h-4 w-4 rounded border-ui-border accent-ui-primary" /></th>
@@ -123,6 +132,7 @@ export default function DocumentTableView(props: DocumentTableViewProps) {
             <th className="px-4 py-4 font-semibold">Montant</th>
             {props.isInvoice && <th className="px-4 py-4 font-semibold">Paiement</th>}
             {props.isInvoice && <th className="px-4 py-4 font-semibold">Prochaine échéance</th>}
+            {!props.isInvoice && <th className="whitespace-nowrap px-4 py-4 font-semibold">Factures restantes</th>}
             <th className="px-4 py-4 font-semibold">Statut</th>
             <th className="px-4 py-4 text-right font-semibold">Action</th>
           </tr>

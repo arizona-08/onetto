@@ -14,7 +14,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Document, InvoiceStatus } from "@/app/types";
-import DocumentSelector from "../molecules/DcumentSelector";
+import DocumentSelector from "../molecules/DocumentSelector";
 import DocumentSorter from "../molecules/DocumentSorter";
 import DocumentCard from "./DocumentCard";
 import DocumentTableView from "./DocumentTableView";

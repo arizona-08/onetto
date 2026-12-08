@@ -7,6 +7,7 @@ import type { Document } from "@/app/types";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
+import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -62,6 +63,7 @@ function DocumentCardAmount({ document, isInvoice, status, actions }: Pick<Docum
 
 function DocumentCardMeta({ document, isInvoice, currentDate, contractLabel, paymentNote }: Pick<DocumentCardProps, "document" | "isInvoice" | "currentDate" | "contractLabel" | "paymentNote">) {
   const nextInstalment = isInvoice ? getInvoicePaymentSummary(document).nextInstalment : null;
+  const remainingEstimateInvoices = isInvoice ? null : getRemainingEstimateInvoices(document);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ui-secondary">
       <span>Échéance le {formatDate(document.paymentDueAt)}</span>
@@ -75,6 +77,11 @@ function DocumentCardMeta({ document, isInvoice, currentDate, contractLabel, pay
         </span>
       )}
       {contractLabel && <span className="font-medium text-ui-primary">· {contractLabel}</span>}
+      {remainingEstimateInvoices !== null && (
+        <span className="text-sm text-ui-secondary">
+          · {formatRemainingEstimateInvoices(remainingEstimateInvoices)}
+        </span>
+      )}
       {paymentNote && <span className="font-medium text-ui-danger">· {paymentNote}</span>}
     </div>
   );

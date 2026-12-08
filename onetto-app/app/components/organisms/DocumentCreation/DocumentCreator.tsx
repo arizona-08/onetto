@@ -417,6 +417,7 @@ function DocumentCreator({
       )}
 
       <div className={useEditorLayout ? "grid min-w-0 gap-5 min-[1644px]:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] min-[1644px]:items-start" : ""}>
+      <div className="min-w-0 space-y-5">
       <fieldset disabled={!canEditDocument} className="min-w-0 space-y-5">
         {(isInvoice || isCreatingInvoice) && (
           <div data-document-section className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mb-5 flex max-w-2xl flex-col gap-1"}>
@@ -472,25 +473,7 @@ function DocumentCreator({
           editorLayout={useEditorLayout}
         />
       </fieldset>
-
-      <DocumentPreview
-        type={
-          (document?.type ?? documentType).toLocaleLowerCase() as
-            "estimate" | "invoice"
-        }
-        client={client}
-        lineItems={lineItems}
-        documentDates={documentDates}
-        creationDate={issuanceDate}
-        documentNumber={issuedNumber ?? document?.documentNumber}
-        paymentMode={paymentMode}
-        numberOfInstalments={numberOfInstalments}
-        depositPlan={depositPlan}
-        editorLayout={useEditorLayout}
-      />
-      </div>
-
-      <div data-document-section className={useEditorLayout ? "order-first rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card sm:p-5" : "mx-auto mt-12 w-full max-w-2xl"}>
+      <div data-document-section className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card sm:p-5" : "mx-auto mt-12 w-full max-w-2xl"}>
         {isSendingBlocked && (
           <p
             role="alert"
@@ -533,6 +516,25 @@ function DocumentCreator({
             Enregistrer en tant que brouillon
           </button>
         </div>
+      </div>
+
+      </div>
+
+      <DocumentPreview
+        type={
+          (document?.type ?? documentType).toLocaleLowerCase() as
+            "estimate" | "invoice"
+        }
+        client={client}
+        lineItems={lineItems}
+        documentDates={documentDates}
+        creationDate={issuanceDate}
+        documentNumber={issuedNumber ?? document?.documentNumber}
+        paymentMode={paymentMode}
+        numberOfInstalments={numberOfInstalments}
+        depositPlan={depositPlan}
+        editorLayout={useEditorLayout}
+      />
       </div>
 
       {showSuccessToast && (

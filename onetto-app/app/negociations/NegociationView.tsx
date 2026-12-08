@@ -348,10 +348,12 @@ export default function NegociationView({
           </div>
           {!isInvoice && (
             <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-8">
-              <section className="rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card">
-                <div className="flex h-10 w-10 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
-                  <MessageSquareText className="h-5 w-5" />
-                </div>
+              <section className={`rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card ${status === "ACCEPTED" || status === "RENEGOCIATED" ? "flex min-h-56 flex-col items-center justify-center text-center" : ""}`}>
+                {status !== "ACCEPTED" && status !== "RENEGOCIATED" && (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
+                    <MessageSquareText className="h-5 w-5" />
+                  </div>
+                )}
                 {status === "PENDING" && (
                   <>
                     <h1 className="mt-4 font-title text-xl font-semibold">
@@ -445,6 +447,7 @@ export default function NegociationView({
                           ? "Votre devis est accepté et le mandat SEPA est en cours d’activation."
                           : "Votre acceptation a bien été enregistrée."}
                       tone="text-ui-success"
+                      centered
                     />
                     {document.contractPaymentPlan && !document.contractPaymentPlan.cancelledAt && !isAuthorisationComplete && (
                       <button type="button" disabled={isOpeningMandate} onClick={() => void openMandate()}
@@ -452,8 +455,8 @@ export default function NegociationView({
                         {isOpeningMandate ? "Ouverture…" : "Continuer l’autorisation du mandat SEPA"}
                       </button>
                     )}
-                    {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-                    {mandateMessage && <p className="mt-2 text-sm text-ui-secondary">{mandateMessage}</p>}
+                    {error && <p className="mt-2 text-center text-sm text-red-600">{error}</p>}
+                    {mandateMessage && <p className="mt-2 text-center text-sm text-ui-secondary">{mandateMessage}</p>}
                   </>
                 )}
                 {status === "RENEGOCIATED" && (
@@ -462,6 +465,7 @@ export default function NegociationView({
                     title="Changements demandés"
                     text="Votre demande a bien été transmise avec le devis."
                     tone="text-ui-primary"
+                    centered
                   />
                 )}
                 {status === "REJECTED" && (
@@ -518,21 +522,23 @@ function DecisionResult({
   title,
   text,
   tone,
+  centered = false,
 }: {
   icon: React.ReactNode;
   title: string;
   text: string;
   tone: string;
+  centered?: boolean;
 }) {
   return (
-    <div className="mt-4">
+    <div className={centered ? "flex flex-col items-center text-center" : "mt-4"}>
       <div
         className={`flex h-10 w-10 items-center justify-center rounded-ui-control bg-ui-subtle ${tone}`}
       >
         {icon}
       </div>
       <h1 className="mt-4 font-title text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-sm leading-6 text-ui-secondary">{text}</p>
+      <p className={`mt-2 text-sm leading-6 text-ui-secondary ${centered ? "text-center" : ""}`}>{text}</p>
     </div>
   );
 }
