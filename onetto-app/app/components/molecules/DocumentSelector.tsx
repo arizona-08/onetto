@@ -79,16 +79,12 @@ function DocumentSelector({
         {isOpen && (
           <ul
             id="document-status-options"
-            className="absolute z-20 mt-2 w-full overflow-hidden rounded-ui-control border border-ui-border bg-ui-surface p-1.5 shadow-ui-popover"
+            className="absolute z-20 mt-2 max-h-[70dvh] w-full overflow-y-auto space-y-2 rounded-ui-control border border-ui-border bg-ui-surface p-1.5 shadow-ui-popover"
             role="group"
             aria-label="Filtrer par statut"
           >
-            {statusOptions.map((status, index) => (
-              <React.Fragment key={status}>
-                {index > 0 && (
-                  <li aria-hidden="true" className="mx-3 border-t border-ui-border" />
-                )}
-                <li>
+            {statusOptions.map((status) => (
+                <li key={status} >
                   <button
                     type="button"
                     onClick={() => {
@@ -101,7 +97,6 @@ function DocumentSelector({
                     {status}
                   </button>
                 </li>
-              </React.Fragment>
             ))}
           </ul>
         )}

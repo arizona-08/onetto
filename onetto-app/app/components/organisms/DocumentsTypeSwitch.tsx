@@ -6,6 +6,7 @@ interface DocumentsTypeSwitchProps {
   estimates: ReactNode;
   invoices: ReactNode;
   notice?: ReactNode;
+  initialType?: DocumentType;
 }
 
 type DocumentType = "estimates" | "invoices";
@@ -19,8 +20,9 @@ export default function DocumentsTypeSwitch({
   invoices,
   estimates,
   notice,
+  initialType = "invoices",
 }: DocumentsTypeSwitchProps) {
-  const [activeType, setActiveType] = useState<DocumentType>("invoices");
+  const [activeType, setActiveType] = useState<DocumentType>(initialType);
 
   return (
     <div className="mt-7">

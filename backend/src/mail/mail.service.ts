@@ -737,6 +737,7 @@ export class MailService {
       `${input.senderName} vous a envoyé le devis ${input.documentNumber}.`,
       `Montant proposé : ${formatAmount(input.totalPrice)}`,
       `Valable jusqu'au : ${formatDate(input.paymentDueAt)}`,
+      'Une copie PDF du devis est jointe à ce message.',
       '',
       'Consultez le devis et répondez depuis votre espace dédié :',
       input.documentUrl,
@@ -934,7 +935,7 @@ export class MailService {
       details,
       action: { label: 'Consulter le devis', url: input.documentUrl },
       footer: 'Onetto · Votre espace documentaire',
-      note: 'Ce lien est personnel et vous permet d’échanger directement au sujet du devis.',
+      note: 'Une copie PDF du devis est jointe à ce message. Ce lien est personnel et vous permet d’échanger directement au sujet du devis.',
     });
   }
 

@@ -19,7 +19,12 @@ const emptyStats: InvoiceStats = {
   draft: { count: 0, totalAmount: 0 },
 };
 
-async function DocumentsPage() {
+async function DocumentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ type?: string }>;
+}) {
+  const { type } = await searchParams;
   const [estimatesResponse, invoicesResponse, invoiceStatsResponse] =
     await Promise.all([
       getDocumentsPageServer("ESTIMATE"),
@@ -54,11 +59,11 @@ async function DocumentsPage() {
           </h1>
         </div>
         {canCreate && (
-          <div className="flex flex-wrap gap-2 sm:justify-end">
-            <Link href="/documents/create" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-ui-control border border-ui-border bg-ui-surface px-4 py-2 text-sm font-semibold text-ui-text transition-colors hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <Link href="/documents/create" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-control border border-ui-border bg-ui-surface px-4 py-2 text-sm font-semibold text-ui-text transition-colors hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary sm:w-auto">
               <Plus className="h-4 w-4" aria-hidden="true" /> Nouveau devis
             </Link>
-            <Link href="/documents/create?type=invoice" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary">
+            <Link href="/documents/create?type=invoice" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary sm:w-auto">
               <Plus className="h-4 w-4" aria-hidden="true" /> Nouvelle facture
             </Link>
           </div>
@@ -79,6 +84,7 @@ async function DocumentsPage() {
 
       <DocumentsTypeSwitch
         key={activeCompany?.id ?? "no-active-company"}
+        initialType={type === "estimates" ? "estimates" : "invoices"}
         notice={
           activeCompany?.status === "CLOSED" && (
             <div className="mt-4 rounded-lg border border-red-100 bg-red-50/70 p-4 text-sm text-zinc-700">

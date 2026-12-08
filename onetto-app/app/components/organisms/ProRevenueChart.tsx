@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
+import { getRevenueAxisMax, useRevenueChartDisplay } from "./dashboard-revenue-axis";
 
 ChartJS.register(
   CategoryScale,
@@ -56,17 +57,24 @@ export default function ProRevenueChart({
 }: {
   points: Array<{ label: string; billed: number; collected: number }>;
 }) {
+  const { monthCount, tickCount } = useRevenueChartDisplay();
+  const visiblePoints = points.slice(-monthCount);
+  const highestAmount = Math.max(
+    0,
+    ...visiblePoints.map((point) => Math.max(point.billed, point.collected)),
+  );
+
   return (
-    <div className="h-full">
+    <div className="h-full w-full min-w-0">
       <Line
       role="img"
-      aria-label="Évolution du chiffre d’affaires facturé et encaissé sur les six derniers mois"
+      aria-label={`Évolution du chiffre d’affaires facturé et encaissé sur ${visiblePoints.length} mois`}
       data={{
-        labels: points.map((point) => point.label),
+        labels: visiblePoints.map((point) => point.label),
         datasets: [
           {
             label: "Facturé",
-            data: points.map((point) => point.billed),
+            data: visiblePoints.map((point) => point.billed),
             borderColor: "#454ADE",
             backgroundColor: (context) => areaGradient(context, "primary"),
             fill: true,
@@ -80,7 +88,7 @@ export default function ProRevenueChart({
           },
           {
             label: "Encaissé",
-            data: points.map((point) => point.collected),
+            data: visiblePoints.map((point) => point.collected),
             borderColor: "#059669",
             backgroundColor: (context) => areaGradient(context, "success"),
             fill: true,
@@ -135,9 +143,11 @@ export default function ProRevenueChart({
         scales: {
           y: {
             beginAtZero: true,
+            max: getRevenueAxisMax(highestAmount),
             border: { display: false },
             ticks: {
-              callback: (value) => `${value} €`,
+              count: tickCount,
+              callback: (value) => `${Math.round(Number(value)).toLocaleString("fr-FR")} €`,
               color: "#A1A1AA",
               font: { size: 11 },
             },
@@ -152,10 +162,10 @@ export default function ProRevenueChart({
       }}
       />
       <table className="sr-only">
-        <caption>Évolution du chiffre d’affaires facturé et encaissé</caption>
+        <caption>Évolution du chiffre d’affaires facturé et encaissé sur {visiblePoints.length} mois</caption>
         <thead><tr><th scope="col">Mois</th><th scope="col">Facturé</th><th scope="col">Encaissé</th></tr></thead>
         <tbody>
-          {points.map((point) => (
+          {visiblePoints.map((point) => (
             <tr key={point.label}>
               <th scope="row">{point.label}</th>
               <td>{point.billed.toLocaleString("fr-FR")} €</td>

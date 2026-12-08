@@ -337,7 +337,7 @@ function CreateCompanyForm({
             type="button"
             onClick={handleConnectSuperPdp}
             disabled={isConnectingSuperPdp || !superPdpConnection || (superPdpConnection.environment === "SANDBOX" && !/^\d{9}$/.test(sandboxCompanyNumber.trim()))}
-            className="mt-3 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-3 w-full rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isConnectingSuperPdp
               ? "Redirection…"
@@ -352,7 +352,7 @@ function CreateCompanyForm({
               type="button"
               onClick={() => void handleVerifySuperPdp()}
               disabled={isVerifyingSuperPdp}
-              className="ml-2 mt-3 rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-3 w-full rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60 sm:ml-2 sm:w-auto"
             >
               {isVerifyingSuperPdp ? "Vérification…" : "Vérifier la configuration"}
             </button>
@@ -362,7 +362,7 @@ function CreateCompanyForm({
               type="button"
               onClick={loadEreportingOverview}
               disabled={isLoadingEreporting}
-              className="ml-2 mt-3 rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-3 w-full rounded-md border border-primary px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-white disabled:cursor-not-allowed disabled:opacity-60 sm:ml-2 sm:w-auto"
             >
               {isLoadingEreporting
                 ? "Synchronisation…"

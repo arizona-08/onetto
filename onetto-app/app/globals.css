@@ -63,6 +63,28 @@ body {
   overflow-x: hidden;
 }
 
+@media (max-width: 639px) {
+  .document-create-page [data-document-section] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .document-create-page .document-editor fieldset h2 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .document-create-page .document-editor button {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+}
+
 .document-editor input:not([type="radio"]):not([type="checkbox"]):not(.quick-line-input),
 .document-editor select,
 .document-editor textarea {

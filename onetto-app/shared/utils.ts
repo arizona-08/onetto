@@ -10,5 +10,7 @@ export function formatDate(dateString: string): string {
 }
 
 export function formatCurrency(amount: number): string {
-  return amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+  return amount
+    .toLocaleString("fr-FR", { style: "currency", currency: "EUR" })
+    .replace(/[\u00a0\u202f]/g, " ");
 }

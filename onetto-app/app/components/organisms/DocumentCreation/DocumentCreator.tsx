@@ -196,7 +196,6 @@ function DocumentCreator({
   const { activeCompany } = useActiveCompany();
   const isSendingBlocked = activeCompany?.hasRequiredAction === true;
 
-  const isLineItemsEmpty = lineItems.length === 0;
   const isCreatingInvoice = mode === "create" && documentType === "INVOICE";
   const totalPriceInCents = Math.round(
     lineItems.reduce(
@@ -229,6 +228,15 @@ function DocumentCreator({
   const canEditDocument = isInvoice
     ? isDirectDraftInvoice || canEditInvoiceDueDate
     : isEditable;
+  const isFormComplete =
+    verifyClient(client).ok &&
+    verifyDates(documentDates).ok &&
+    verifyLineItems(lineItems).ok &&
+    (paymentMode !== "INSTALMENTS" || Boolean(firstDueDate));
+  const isSendDisabled =
+    !isFormComplete || isSending || isSent || !canEditDocument || isSendingBlocked;
+  const isSaveDraftDisabled =
+    !isFormComplete || isSending || isSent || !canEditDocument;
   const issuanceDate =
     isInvoice || isCreatingInvoice
       ? (document?.sentAt ?? new Date().toISOString())
@@ -409,9 +417,10 @@ function DocumentCreator({
       )}
 
       <div className={useEditorLayout ? "grid min-w-0 gap-5 min-[1644px]:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] min-[1644px]:items-start" : ""}>
+      <div className="min-w-0 space-y-5">
       <fieldset disabled={!canEditDocument} className="min-w-0 space-y-5">
         {(isInvoice || isCreatingInvoice) && (
-          <div className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mb-5 flex max-w-2xl flex-col gap-1"}>
+          <div data-document-section className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mx-auto mb-5 flex max-w-2xl flex-col gap-1"}>
             <p className="text-sm font-semibold text-zinc-700">
               Nature de l’opération
             </p>
@@ -464,25 +473,7 @@ function DocumentCreator({
           editorLayout={useEditorLayout}
         />
       </fieldset>
-
-      <DocumentPreview
-        type={
-          (document?.type ?? documentType).toLocaleLowerCase() as
-            "estimate" | "invoice"
-        }
-        client={client}
-        lineItems={lineItems}
-        documentDates={documentDates}
-        creationDate={issuanceDate}
-        documentNumber={issuedNumber ?? document?.documentNumber}
-        paymentMode={paymentMode}
-        numberOfInstalments={numberOfInstalments}
-        depositPlan={depositPlan}
-        editorLayout={useEditorLayout}
-      />
-      </div>
-
-      <div className={useEditorLayout ? "order-first rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card sm:p-5" : "mx-auto mt-12 w-full max-w-2xl"}>
+      <div data-document-section className={useEditorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card sm:p-5" : "mx-auto mt-12 w-full max-w-2xl"}>
         {isSendingBlocked && (
           <p
             role="alert"
@@ -496,15 +487,9 @@ function DocumentCreator({
         <div className={useEditorLayout ? "flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end" : "flex flex-col-reverse items-stretch justify-between gap-3 sm:flex-row-reverse sm:items-center"}>
           <button
             type="button"
-            disabled={
-              isLineItemsEmpty ||
-              isSending ||
-              isSent ||
-              !canEditDocument ||
-              isSendingBlocked
-            }
+            disabled={isSendDisabled}
             onClick={handleConfirmAndSend}
-            className={useEditorLayout ? "flex min-h-10 items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50 sm:order-2" : "flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-white disabled:cursor-not-allowed disabled:opacity-50"}
+            className={`${useEditorLayout ? "flex min-h-10 items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 font-semibold text-white transition-colors enabled:hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary sm:order-2" : "flex items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-white"} ${isSendDisabled ? "cursor-not-allowed opacity-50" : ""}`}
           >
             {isSending ? (
               <>
@@ -524,13 +509,32 @@ function DocumentCreator({
 
           <button
             type="button"
-            disabled={isSending || isSent || !canEditDocument}
-            className={useEditorLayout ? "min-h-10 rounded-ui-control border border-ui-border bg-ui-surface px-4 py-2 font-semibold text-ui-text transition-colors hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-45 sm:order-1" : "disabled:cursor-not-allowed disabled:opacity-45 rounded-md border border-primary bg-white px-3 py-2 font-semibold text-primary transition-colors duration-150 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"}
+            disabled={isSaveDraftDisabled}
+            className={`${useEditorLayout ? "min-h-10 rounded-ui-control border border-ui-border bg-ui-surface px-4 py-2 font-semibold text-ui-text transition-colors enabled:hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary sm:order-1" : "rounded-md border border-primary bg-white px-3 py-2 font-semibold text-primary transition-colors duration-150 enabled:hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"} ${isSaveDraftDisabled ? "cursor-not-allowed opacity-50" : ""}`}
             onClick={handleSaveDraft}
           >
             Enregistrer en tant que brouillon
           </button>
         </div>
+      </div>
+
+      </div>
+
+      <DocumentPreview
+        type={
+          (document?.type ?? documentType).toLocaleLowerCase() as
+            "estimate" | "invoice"
+        }
+        client={client}
+        lineItems={lineItems}
+        documentDates={documentDates}
+        creationDate={issuanceDate}
+        documentNumber={issuedNumber ?? document?.documentNumber}
+        paymentMode={paymentMode}
+        numberOfInstalments={numberOfInstalments}
+        depositPlan={depositPlan}
+        editorLayout={useEditorLayout}
+      />
       </div>
 
       {showSuccessToast && (

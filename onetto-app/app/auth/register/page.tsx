@@ -6,7 +6,7 @@ export default function RegisterPage() {
   return (
     <Suspense fallback={null}>
       <AuthShell
-        appearance="modern"
+        appearance="minimal"
         title="Créer un compte"
         subtitle="Commencez à organiser vos factures, vos clients et votre catalogue de services."
       >

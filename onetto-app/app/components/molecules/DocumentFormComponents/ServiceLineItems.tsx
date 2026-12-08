@@ -2,6 +2,7 @@ import { DocumentDates, ServiceLineItem } from "@/app/types";
 import { Edit, Plus, Trash2 } from "lucide-react";
 import React from "react";
 import AddLineItemModal from "./AddLineItemModal";
+import { formatCurrency } from "@/shared/utils";
 import {
   DocumentDateError,
   DocumentLineItemsError,
@@ -102,7 +103,7 @@ function ServiceLineItems({
         disabled={disabled}
         onChange={(event) => updateLineItem(index, field, event.target.value)}
         aria-label={labels[field]}
-        className={`quick-line-input ${fullWidth ? "w-full" : widths[field]} rounded-ui-control border border-ui-control bg-ui-surface text-center text-sm text-ui-text focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50`}
+        className={`quick-line-input ${fullWidth ? "h-9 w-full" : widths[field]} rounded-ui-control border border-ui-control bg-ui-surface text-center text-sm text-ui-text focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50`}
       />
     );
   }
@@ -144,11 +145,11 @@ function ServiceLineItems({
         lineItemToModify={lineItemToModify}
         onEditLineItem={handleOnEditLineItem}
       />
-      <div className={editorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mb-6 rounded-md border border-gray-200 p-4"}>
+      <div data-document-section className={editorLayout ? "rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-card" : "mb-6 rounded-md border border-gray-200 p-4"}>
         <div
           className={disabled ? "opacity-50 pointer-events-none" : undefined}
         >
-          <header className={`flex flex-col items-center md:flex-row md:justify-between ${editorLayout ? "mb-5" : "mb-10"}`}>
+          <header className={editorLayout ? "mb-5" : "mb-10"}>
             <div className="flex items-center gap-4 w-full md:w-fit">
               <div className={editorLayout ? "flex h-9 w-9 items-center justify-center rounded-ui-control bg-ui-primary-soft font-title font-semibold text-ui-primary" : "flex h-10 w-10 items-center justify-center rounded-full bg-primary font-title font-semibold text-white"}>
                 <span>02</span>
@@ -156,20 +157,6 @@ function ServiceLineItems({
               <h2 className="text-lg font-title font-semibold mb-1">
                 {editorLayout ? "Articles" : "Détails du service"}
               </h2>
-            </div>
-
-            <div className="mt-2 md:mt-0">
-              <button
-                disabled={disabled}
-                className="flex items-center gap-2 text-sm text-primary font-medium hover:text-primary-hover transition-colors"
-                onClick={() => {
-                  setLineItemToModify(null);
-                  setIsModalVisible(true);
-                }}
-              >
-                <Plus size={16} />
-                <span>{editorLayout ? "Ajouter une ligne" : "Ajouter un service"}</span>
-              </button>
             </div>
           </header>
 
@@ -211,8 +198,8 @@ function ServiceLineItems({
                           <span className="text-ui-secondary">%</span>
                         </div>
                       </td>
-                      <td className="px-1.5 py-3 whitespace-nowrap">{totalHT} €</td>
-                      <td className="px-1.5 py-3 font-semibold whitespace-nowrap">{totalTTC} €</td>
+                      <td className="px-1.5 py-3 whitespace-nowrap">{formatCurrency(totalHT)}</td>
+                      <td className="px-1.5 py-3 font-semibold whitespace-nowrap">{formatCurrency(totalTTC)}</td>
                       <td className="px-1.5 py-3">{renderActions(lineItem, index)}</td>
                     </tr>
                   );
@@ -221,38 +208,51 @@ function ServiceLineItems({
             </table>
           </div>
 
-          <div className="space-y-4 md:hidden">
+          <div className="space-y-3 md:hidden">
             {lineItems.map((lineItem, index) => {
               const totalHT = lineItem.unitPrice * lineItem.quantity;
               const totalTTC = totalHT + totalHT * (lineItem.taxRate / 100);
               return (
-                <article key={index} className="rounded-ui-control border border-ui-border bg-ui-surface p-4">
+                <article key={index} className="rounded-ui-control border border-ui-border bg-ui-surface p-3.5 sm:p-4">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="min-w-0 break-words text-sm font-semibold text-ui-text">{lineItem.description}</h3>
                     {renderActions(lineItem, index)}
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-                    <label className="min-w-0 text-xs font-medium text-ui-secondary">
-                      Quantité
-                      <span className="mt-1.5 block">{renderQuickInput(lineItem, index, "quantity", true)}</span>
+                  <div className="mt-3 grid grid-cols-[3.5rem_minmax(0,1fr)_3.75rem] gap-2 sm:max-w-sm">
+                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                      Qté
+                      <span className="mt-1 block">{renderQuickInput(lineItem, index, "quantity", true)}</span>
                     </label>
-                    <label className="min-w-0 text-xs font-medium text-ui-secondary">
-                      Prix unitaire HT (€)
-                      <span className="mt-1.5 block">{renderQuickInput(lineItem, index, "unitPrice", true)}</span>
+                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                      <span className="block truncate" title={`Prix HT / ${lineItem.unit || "unité"}`}>Prix HT / {lineItem.unit || "unité"}</span>
+                      <span className="mt-1 block">{renderQuickInput(lineItem, index, "unitPrice", true)}</span>
                     </label>
-                    <label className="min-w-0 text-xs font-medium text-ui-secondary">
-                      TVA (%)
-                      <span className="mt-1.5 block">{renderQuickInput(lineItem, index, "taxRate", true)}</span>
+                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                      TVA %
+                      <span className="mt-1 block">{renderQuickInput(lineItem, index, "taxRate", true)}</span>
                     </label>
                   </div>
-                  <div className="mt-3 text-xs text-ui-secondary">Unité : {lineItem.unit || "—"}</div>
-                  <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-ui-border pt-3 text-xs">
-                    <span className="text-ui-secondary">Total HT <strong className="ml-1 text-ui-text">{totalHT} €</strong></span>
-                    <span className="text-ui-secondary">Total TTC <strong className="ml-1 text-ui-text">{totalTTC} €</strong></span>
+                  <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className="text-ui-secondary">Total HT <strong className="ml-1 font-medium text-ui-text">{formatCurrency(totalHT)}</strong></span>
+                    <span className="font-medium text-ui-text">TTC <strong className="ml-1 text-sm font-semibold">{formatCurrency(totalTTC)}</strong></span>
                   </div>
                 </article>
               );
             })}
+          </div>
+          <div className="mt-4 flex justify-center md:justify-end">
+            <button
+              type="button"
+              disabled={disabled}
+              className="flex items-center gap-2 text-sm font-medium text-primary transition-colors hover:text-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => {
+                setLineItemToModify(null);
+                setIsModalVisible(true);
+              }}
+            >
+              <Plus size={16} />
+              <span>{editorLayout ? "Ajouter une ligne" : "Ajouter un service"}</span>
+            </button>
           </div>
         </div>
         <div className={editorLayout ? "mt-5 flex justify-end pt-5" : "mt-10 flex justify-end gap-4"}>

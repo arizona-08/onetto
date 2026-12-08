@@ -43,13 +43,13 @@ export default function LoginForm() {
 
   return (
     <>
-      <form className="space-y-5" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit}>
         <AuthGoogleButton label="Continuer avec Google" />
         <AuthDivider />
         <AuthInput id="email" name="email" label="Email" icon={Mail} type="email" required autoComplete="email" placeholder="votre@email.com" />
         <AuthInput id="password" name="password" label="Mot de passe" icon={LockKeyhole} type="password" required autoComplete="current-password" placeholder="Votre mot de passe" />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ui-secondary">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-ui-secondary sm:text-sm">
           <label className="flex cursor-pointer items-center gap-2">
             <input type="checkbox" className="h-4 w-4 rounded border-ui-border accent-ui-primary" />
             Se souvenir de moi

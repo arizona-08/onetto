@@ -24,6 +24,12 @@ const emptyLineItem: ServiceLineItem = {
   itemType: "SERVICES",
 };
 
+type EditableLineItem = Omit<ServiceLineItem, "quantity" | "unitPrice" | "taxRate"> & {
+  quantity: number | "";
+  unitPrice: number | "";
+  taxRate: number | "";
+};
+
 const fieldClass = "h-11 w-full rounded-ui-control border border-ui-border bg-ui-surface px-4 text-sm text-ui-text shadow-ui-card outline-none transition-colors placeholder:text-ui-secondary/70 focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15";
 const labelClass = "mb-2 block text-sm font-medium text-ui-text";
 
@@ -82,21 +88,24 @@ function AddLineItemDialog({
   predefinedServices,
   isLoadingServices,
 }: AddLineItemModalProps & { predefinedServices: Service[]; isLoadingServices: boolean }) {
-  const [lineItemDetails, setLineItemDetails] = React.useState<ServiceLineItem>(
+  const [lineItemDetails, setLineItemDetails] = React.useState<EditableLineItem>(
     () => ({ ...(lineItemToModify?.item ?? emptyLineItem) }),
   );
   const [selectedServiceId, setSelectedServiceId] = React.useState("");
   const [discountType, setDiscountType] = React.useState<"PERCENT" | "AMOUNT">("PERCENT");
   const [discountValue, setDiscountValue] = React.useState(0);
-  const discountedUnitPrice = calculateDiscountedUnitPrice(
-    lineItemDetails.unitPrice,
-    discountType,
-    discountValue,
-  );
+  const discountedUnitPrice = lineItemDetails.unitPrice === ""
+    ? null
+    : calculateDiscountedUnitPrice(lineItemDetails.unitPrice, discountType, discountValue);
   const discountIsValid = discountedUnitPrice !== null;
-  const lineValuesAreValid = Number.isInteger(lineItemDetails.quantity) && lineItemDetails.quantity > 0 &&
+  const lineValuesAreValid = typeof lineItemDetails.quantity === "number" &&
+    Number.isInteger(lineItemDetails.quantity) && lineItemDetails.quantity >= 1 &&
+    typeof lineItemDetails.unitPrice === "number" &&
     Number.isFinite(lineItemDetails.unitPrice) && lineItemDetails.unitPrice >= 0 &&
+    typeof lineItemDetails.taxRate === "number" &&
     Number.isFinite(lineItemDetails.taxRate) && lineItemDetails.taxRate >= 0 && lineItemDetails.taxRate <= 100;
+  const lineItemIsValid = lineItemDetails.description.trim().length > 0 &&
+    lineItemDetails.unit.trim().length > 0 && lineValuesAreValid && discountIsValid;
 
   function handleServiceSelect(serviceId: string) {
     setSelectedServiceId(serviceId);
@@ -115,17 +124,26 @@ function AddLineItemDialog({
   function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
     if (["quantity", "unitPrice", "taxRate"].includes(name) &&
-      (!Number.isFinite(Number(value)) || Number(value) < 0)) return;
+      value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0)) return;
     setLineItemDetails((previous) => ({
       ...previous,
-      [name]: ["quantity", "unitPrice", "taxRate"].includes(name) ? Number(value) : value,
+      [name]: ["quantity", "unitPrice", "taxRate"].includes(name)
+        ? (value === "" ? "" : Number(value))
+        : value,
     }));
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (discountedUnitPrice === null || !lineValuesAreValid) return;
-    const discountedLineItem = { ...lineItemDetails, unitPrice: discountedUnitPrice };
+    if (!lineItemIsValid || discountedUnitPrice === null) return;
+    const discountedLineItem: ServiceLineItem = {
+      ...lineItemDetails,
+      description: lineItemDetails.description.trim(),
+      quantity: Number(lineItemDetails.quantity),
+      unitPrice: discountedUnitPrice,
+      taxRate: Number(lineItemDetails.taxRate),
+      unit: lineItemDetails.unit.trim(),
+    };
     if (lineItemToModify) {
       onEditLineItem(discountedLineItem, lineItemToModify.index ?? 0);
     } else {
@@ -178,7 +196,7 @@ function AddLineItemDialog({
 
           <div>
             <label htmlFor="line-description" className={labelClass}>Titre du service</label>
-            <input id="line-description" type="text" name="description" value={lineItemDetails.description} onChange={handleChange} placeholder="Description du service" className={fieldClass} />
+            <input id="line-description" type="text" name="description" required value={lineItemDetails.description} onChange={handleChange} placeholder="Description du service" className={fieldClass} />
           </div>
 
           <fieldset>
@@ -204,7 +222,7 @@ function AddLineItemDialog({
             </div>
             <div>
               <label htmlFor="line-unit" className={labelClass}>Unité</label>
-              <input id="line-unit" type="text" name="unit" value={lineItemDetails.unit} onChange={handleChange} placeholder="heure, m², pièce…" className={fieldClass} />
+              <input id="line-unit" type="text" name="unit" required value={lineItemDetails.unit} onChange={handleChange} placeholder="heure, m², pièce…" className={fieldClass} />
             </div>
             <div>
               <label htmlFor="line-tax-rate" className={labelClass}>TVA (%)</label>
@@ -224,19 +242,19 @@ function AddLineItemDialog({
               </div>
               <div>
                 <label htmlFor="line-discount-value" className={labelClass}>Montant {discountType === "PERCENT" ? "(%)" : "(€)"}</label>
-                <input id="line-discount-value" type="number" min={0} max={discountType === "PERCENT" ? 100 : lineItemDetails.unitPrice} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Number(event.target.value))} aria-invalid={!discountIsValid} className={fieldClass} />
+                <input id="line-discount-value" type="number" min={0} max={discountType === "PERCENT" ? 100 : lineItemDetails.unitPrice || 0} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Number(event.target.value))} aria-invalid={lineItemDetails.unitPrice !== "" && !discountIsValid} className={fieldClass} />
               </div>
             </div>
-            {!discountIsValid && <p role="alert" className="mt-2 text-xs text-ui-danger">La remise ne peut pas dépasser le prix unitaire.</p>}
+            {lineItemDetails.unitPrice !== "" && !discountIsValid && <p role="alert" className="mt-2 text-xs text-ui-danger">La remise ne peut pas dépasser le prix unitaire.</p>}
             <p className="mt-3 text-xs leading-5 text-ui-secondary">
-              Prix unitaire après remise : {discountIsValid ? discountedUnitPrice.toLocaleString("fr-FR", { style: "currency", currency: "EUR" }) : "—"} HT. La remise est intégrée au prix enregistré.
+              Prix unitaire après remise : {discountedUnitPrice !== null ? discountedUnitPrice.toLocaleString("fr-FR", { style: "currency", currency: "EUR" }) : "—"} HT. La remise est intégrée au prix enregistré.
             </p>
           </fieldset>
 
-          {!lineValuesAreValid && <p role="alert" className="text-xs text-ui-danger">La quantité doit être supérieure à zéro ; le prix unitaire et la TVA ne peuvent pas être négatifs.</p>}
+          {!lineValuesAreValid && <p role="alert" className="text-xs text-ui-danger">Renseignez une quantité entière d’au moins 1, un prix unitaire positif ou nul et une TVA comprise entre 0 et 100 %.</p>}
           <div className="flex flex-wrap justify-end gap-2 border-t border-ui-border pt-5">
             <button type="button" onClick={onClose} className="min-h-10 rounded-ui-control border border-ui-border px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">Annuler</button>
-            <button type="submit" disabled={!discountIsValid || !lineValuesAreValid} className="min-h-10 rounded-ui-control bg-ui-primary px-5 py-2 text-sm font-semibold text-white hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={!lineItemIsValid} className="min-h-10 rounded-ui-control bg-ui-primary px-5 py-2 text-sm font-semibold text-white enabled:hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary disabled:cursor-not-allowed disabled:opacity-50">
               {lineItemToModify ? "Enregistrer les modifications" : "Ajouter"}
             </button>
           </div>

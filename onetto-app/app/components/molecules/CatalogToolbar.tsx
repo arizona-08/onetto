@@ -76,17 +76,17 @@ export default function CatalogToolbar({
         <p className="text-sm font-medium text-ui-secondary" aria-live="polite">
           {resultCount} {resultCount === 1 ? resultName : resultPlural ?? `${resultName}s`}
         </p>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-[339px]:w-full max-[339px]:flex-col max-[339px]:items-stretch">
           <label className="sr-only" htmlFor={sortId}>Trier par</label>
           <select
             id={sortId}
             value={sort}
             onChange={(event) => onSortChange(event.target.value)}
-            className="h-10 max-w-52 rounded-ui-control border border-ui-border bg-ui-surface px-3 text-sm text-ui-text shadow-ui-card focus-visible:outline-2 focus-visible:outline-ui-primary"
+            className="h-10 max-w-52 rounded-ui-control border border-ui-border bg-ui-surface px-3 text-sm text-ui-text shadow-ui-card focus-visible:outline-2 focus-visible:outline-ui-primary max-[339px]:w-full max-[339px]:max-w-none"
           >
             {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <div className="flex rounded-ui-control border border-ui-border bg-ui-surface p-1 shadow-ui-card" role="group" aria-label="Affichage du catalogue">
+          <div className="flex rounded-ui-control border border-ui-border bg-ui-surface p-1 shadow-ui-card max-[339px]:self-start" role="group" aria-label="Affichage du catalogue">
             <button type="button" onClick={() => onViewChange("grid")} aria-label="Affichage en grille" aria-pressed={view === "grid"} className={`rounded-lg p-2 ${view === "grid" ? "bg-ui-primary-soft text-ui-primary" : "text-ui-secondary hover:bg-ui-subtle"}`}>
               <LayoutGrid className="h-4 w-4" aria-hidden="true" />
             </button>

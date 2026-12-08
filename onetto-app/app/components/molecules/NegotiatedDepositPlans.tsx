@@ -60,15 +60,22 @@ function DepositPlanOption({
   selected: boolean;
   onSelect: (choice: DepositPlanChoice) => void;
 }) {
+  const isClientProposal = choice === "CLIENT";
+
   return (
-    <section className={`rounded-ui-card border bg-ui-surface p-4 shadow-ui-card ${selected ? "border-ui-primary" : "border-ui-border"}`}>
+    <section className={`rounded-ui-card border border-t-4 p-4 shadow-ui-card transition-colors ${isClientProposal ? "border-ui-primary/30 border-t-ui-primary bg-ui-primary-soft/50" : "border-ui-border border-t-ui-control bg-ui-surface"} ${selected ? "ring-2 ring-ui-primary ring-offset-2" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-title text-base font-semibold text-ui-text">{title}</h3>
+        <div>
+          <p className={`mb-1 text-xs font-semibold uppercase tracking-wide ${isClientProposal ? "text-ui-primary" : "text-ui-secondary"}`}>
+            {isClientProposal ? "Proposition du client" : "Proposition initiale"}
+          </p>
+          <h3 className="font-title text-base font-semibold text-ui-text">{title}</h3>
+        </div>
         <button
           type="button"
           onClick={() => onSelect(choice)}
           aria-pressed={selected}
-          className={`min-h-9 rounded-ui-control px-3 py-1.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary ${selected ? "bg-ui-primary-soft text-ui-primary" : "border border-ui-border text-ui-primary hover:bg-ui-primary-soft"}`}
+          className={`min-h-9 rounded-ui-control px-3 py-1.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary ${selected ? "bg-ui-primary text-white" : "border border-ui-primary/30 bg-ui-surface text-ui-primary hover:bg-ui-primary-soft"}`}
         >
           {selected ? "Choisi" : "Choisir"}
         </button>

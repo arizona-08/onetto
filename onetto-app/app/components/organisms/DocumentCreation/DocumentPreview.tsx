@@ -1,7 +1,7 @@
 "use client";
 
 import { Client, DepositPlanInput, DocumentDates, ServiceLineItem } from "@/app/types";
-import { formatDate } from "@/shared/utils";
+import { formatCurrency, formatDate } from "@/shared/utils";
 import { Landmark } from "lucide-react";
 import React from "react";
 import { useAuthUser } from "../../context/AuthUserContext";
@@ -22,8 +22,7 @@ interface DocumentPreviewProps {
   editorLayout?: boolean;
 }
 
-const currency = (amount: number) =>
-  amount.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const currency = formatCurrency;
 
 function DocumentPreview({
   type,
@@ -51,7 +50,7 @@ function DocumentPreview({
   const totalTTC = totalHT + totalTVA;
 
   return (
-    <div className={editorLayout ? "min-w-0 rounded-ui-card border border-ui-border bg-ui-primary-soft/20 p-4 shadow-ui-card min-[1644px]:sticky min-[1644px]:top-5" : "mt-10"}>
+    <div data-document-section className={editorLayout ? "min-w-0 rounded-ui-card border border-ui-border bg-ui-primary-soft/20 p-4 shadow-ui-card min-[1644px]:sticky min-[1644px]:top-5" : "mt-10"}>
       <div className={editorLayout ? "mb-4 flex items-center justify-between border-b border-ui-border pb-3 text-sm font-semibold text-ui-primary" : "mb-4 flex w-fit items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm text-primary"}>
         {!editorLayout && <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />}
         <span>Aperçu {type === "invoice" ? "de la facture" : "du devis"}</span>
@@ -165,17 +164,17 @@ function DocumentPreview({
             <div className="w-full max-w-60 space-y-2 bg-ui-subtle p-3 text-xs">
               <div className="flex items-center justify-between gap-4 text-ui-secondary">
                 <p>Sous total: </p>
-                <p>{currency(totalHT)}</p>
+                <p className="whitespace-nowrap">{currency(totalHT)}</p>
               </div>
 
               <div className="flex items-center justify-between gap-4 text-ui-secondary">
                 <p>Total TVA: </p>
-                <p>{currency(totalTVA)}</p>
+                <p className="whitespace-nowrap">{currency(totalTVA)}</p>
               </div>
 
               <div className="flex items-center justify-between gap-4 border-t border-ui-border pt-2 font-semibold text-ui-text">
                 <p>TOTAL TTC: </p>
-                <p>{currency(totalTTC)}</p>
+                <p className="whitespace-nowrap">{currency(totalTTC)}</p>
               </div>
             </div>
           </div>

@@ -102,6 +102,7 @@ export type Document = {
       id: string;
       sequence: number;
       kind: "DEPOSIT" | "BALANCE";
+      cancelledAt?: string | null;
       percentage: number;
       amountInCents: number;
       triggerCondition: string;

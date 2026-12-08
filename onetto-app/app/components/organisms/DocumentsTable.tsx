@@ -3,7 +3,6 @@ import React from "react";
 
 import {
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CirclePlusIcon,
@@ -14,15 +13,11 @@ import {
   Trash,
   RefreshCw,
 } from "lucide-react";
-import Link from "next/link";
 import { Document, InvoiceStatus } from "@/app/types";
-import { formatDate } from "@/shared/utils";
-import DocumentSelector from "../molecules/DcumentSelector";
+import DocumentSelector from "../molecules/DocumentSelector";
 import DocumentSorter from "../molecules/DocumentSorter";
-import InvoicePaymentDetails, {
-  PaymentGauge,
-} from "./InvoicePaymentDetails";
-import { getInvoicePaymentSummary } from "./invoice-payment-summary";
+import DocumentCard from "./DocumentCard";
+import DocumentTableView from "./DocumentTableView";
 import InvoiceActionsMenu, {
   type InvoiceMenuAction,
 } from "../molecules/InvoiceActionsMenu";
@@ -70,6 +65,18 @@ const statusMatcher: Record<string, { label: string; dotClassName: string }> = {
   ACCEPTED: { label: "Accepté", dotClassName: "bg-emerald-500" },
   SUPERSEDED: { label: "Remplacé", dotClassName: "bg-violet-500" },
 };
+
+const desktopQuery = "(min-width: 1450px)";
+
+function subscribeToDesktopChange(callback: () => void) {
+  const media = window.matchMedia(desktopQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function isDesktopViewport() {
+  return window.matchMedia(desktopQuery).matches;
+}
 
 function getStatusPresentation(status: string) {
   return (
@@ -198,6 +205,7 @@ function DocumentsTable({
   const [searchFailed, setSearchFailed] = React.useState(false);
   const [searchRetry, setSearchRetry] = React.useState(0);
   const [selectedInvoiceId, setSelectedInvoiceId] = React.useState<string | null>(null);
+  const isDesktop = React.useSyncExternalStore(subscribeToDesktopChange, isDesktopViewport, () => false);
   const isClientMode = Boolean(searchTerm) || sortMethod === "amount";
 
   const [masterDocumentsList, setMasterDocumentsList] = React.useState<
@@ -283,9 +291,6 @@ function DocumentsTable({
   const visibleDocuments = isClientMode
     ? sortedDocuments.slice((searchPage - 1) * pageSize, searchPage * pageSize)
     : sortedDocuments;
-  const selectedInvoice = isInvoiceType
-    ? visibleDocuments.find((document) => document.id === selectedInvoiceId)
-    : undefined;
   const isLoadingResults = isLoadingPage ||
     (isClientMode && (isLoadingSearch || (!allDocuments && !searchFailed)));
 
@@ -323,14 +328,6 @@ function DocumentsTable({
 
   function toggleInvoiceDetails(documentId: string) {
     setSelectedInvoiceId((current) => current === documentId ? null : documentId);
-  }
-
-  function handleInvoiceRowClick(
-    event: React.MouseEvent<HTMLTableRowElement>,
-    documentId: string,
-  ) {
-    if ((event.target as HTMLElement).closest("a, button, input, select, textarea")) return;
-    toggleInvoiceDetails(documentId);
   }
 
   async function handleDeleteCheckedDocuments(checked: string[]) {
@@ -934,7 +931,7 @@ function DocumentsTable({
   }
 
   return (
-    <div className="mt-5">
+    <div className="mx-auto mt-5 w-full max-w-5xl min-[1450px]:max-w-none">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -1002,298 +999,70 @@ function DocumentsTable({
         </p>
       )}
 
-      {/* list de factures pour mobile */}
-      <div className="md:hidden">
-        <ul className="mt-4 space-y-3">
-          {visibleDocuments.length === 0 && (
-            <li className="rounded-ui-card border border-ui-border bg-ui-surface p-5 text-sm text-ui-secondary">
-              {searchFailed && isClientMode
-                ? "Recherche indisponible. Réessayez plus tard."
-                : isLoadingResults
+      <div className="mt-4">
+        <label className="inline-flex min-h-9 items-center gap-2 text-sm text-ui-secondary min-[1450px]:hidden">
+          <input
+            type="checkbox"
+            aria-label="Sélectionner tous les documents de cette page"
+            checked={allChecked}
+            onChange={toggleCheckAll}
+            disabled={visibleDocuments.length === 0}
+            className="h-4 w-4 rounded border-ui-border accent-ui-primary"
+          />
+          Sélectionner la page
+        </label>
+        {visibleDocuments.length === 0 ? (
+          <p role="status" className="mt-3 rounded-ui-card border border-ui-border bg-ui-surface p-5 text-center text-sm text-ui-secondary">
+            {searchFailed && isClientMode
+              ? "Recherche indisponible. Réessayez plus tard."
+              : isLoadingResults
                 ? "Chargement des documents…"
                 : searchTerm
                   ? "Aucun document ne correspond à votre recherche."
                   : isInvoiceType
                     ? "Aucune facture trouvée"
                     : "Aucun devis trouvé"}
-            </li>
-          )}
-          {visibleDocuments.map((document) => (
-            <li key={document.id}>
-              <div className="rounded-ui-card border border-ui-border bg-ui-surface p-4 shadow-ui-card">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0 space-y-1">
-                    <p className="truncate text-sm font-semibold text-zinc-900">
-                      {document.clientName}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      {document.clientType === "BUSINESS"
-                        ? "Entreprise"
-                        : "Particulier"}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-zinc-600">
-                      <Link
-                        href={`/documents/${document.id}`}
-                        className="font-semibold text-primary hover:underline"
-                      >
-                        {document.documentNumber ?? "Brouillon"}
-                      </Link>
-                      <span className="inline-block w-1 h-1 rounded-full bg-zinc-600"></span>
-                      <span>{formatDate(document.paymentDueAt)}</span>
-                    </div>
-                    <p className="text-xs text-zinc-500">
-                      {getDocumentIssueLabel(document)}
-                    </p>
-                    {getContractInvoiceLabel(document) && (
-                      <p className="text-xs font-medium text-primary">{getContractInvoiceLabel(document)}</p>
-                    )}
-                  </div>
-
-                  <div className="shrink-0 text-right">
-                    <p className="text-base font-semibold text-zinc-900">
-                      {document.totalPrice.toLocaleString("fr-FR", {
-                        style: "currency",
-                        currency: "EUR",
-                      })}
-                    </p>
-                    <span className="mt-1 inline-flex items-center gap-2 text-xs font-semibold text-zinc-700">
-                      <span
-                        className={`h-2 w-2 rounded-full ${getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus).dotClassName}`}
-                      />
-                      {
-                        getStatusPresentation(
-                          isInvoiceType
-                            ? document.invoiceStatus
-                            : document.estimateStatus,
-                        ).label
-                      }
-                    </span>
-                  </div>
-                </div>
-                {isInvoiceType && (
-                  <div className="mt-4 border-t border-ui-border pt-4">
-                    <p className="mb-2 text-xs font-medium text-ui-secondary">Paiement confirmé</p>
-                    <PaymentGauge document={document} />
-                  </div>
-                )}
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  {isInvoiceType ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleInvoiceDetails(document.id)}
-                      aria-expanded={selectedInvoiceId === document.id}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ui-primary hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary"
-                    >
-                      Voir le suivi
-                      <ChevronDown className={`h-4 w-4 transition-transform ${selectedInvoiceId === document.id ? "rotate-180" : ""}`} aria-hidden="true" />
-                    </button>
-                  ) : <span />}
-                  {renderDocumentActions(document)}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+          </p>
+        ) : (
+          <>
+          <ul className="mt-2 space-y-3 min-[1450px]:hidden">
+            {visibleDocuments.map((document) => (
+              <DocumentCard
+                key={document.id}
+                document={document}
+                isInvoice={isInvoiceType}
+                checked={isChecked(document.id)}
+                expanded={isInvoiceType && !isDesktop && selectedInvoiceId === document.id}
+                currentDate={currentDate}
+                status={getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus)}
+                issueLabel={getDocumentIssueLabel(document)}
+                contractLabel={getContractInvoiceLabel(document)}
+                paymentNote={createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null}
+                actions={renderDocumentActions(document)}
+                onCheck={() => handleCheckedDocumentByID(document.id)}
+                onToggleDetails={() => toggleInvoiceDetails(document.id)}
+              />
+            ))}
+          </ul>
+          <DocumentTableView
+            documents={visibleDocuments}
+            isInvoice={isInvoiceType}
+            currentDate={currentDate}
+            selectedInvoiceId={isDesktop ? selectedInvoiceId : null}
+            allChecked={allChecked}
+            isChecked={isChecked}
+            onCheck={handleCheckedDocumentByID}
+            onCheckAll={toggleCheckAll}
+            onToggleDetails={toggleInvoiceDetails}
+            issueLabel={getDocumentIssueLabel}
+            contractLabel={getContractInvoiceLabel}
+            paymentNote={(document) => createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null}
+            status={(document) => getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus)}
+            actions={renderDocumentActions}
+          />
+          </>
+        )}
       </div>
-
-      {/* Tableau de facture pour tablet et desktop */}
-      <div className="mt-5 hidden overflow-x-auto rounded-ui-card border border-ui-border bg-ui-surface shadow-ui-card md:block">
-        <table className={`${isInvoiceType ? "min-w-[1100px]" : "min-w-185"} w-full border-collapse text-left`}>
-          <thead className="bg-ui-subtle text-xs uppercase tracking-wide text-ui-secondary">
-            <tr>
-              <th className="w-12 px-5 py-4">
-                <input
-                  type="checkbox"
-                  aria-label="Sélectionner tous les documents de cette page"
-                  className="h-4 w-4 rounded border-zinc-300"
-                  checked={allChecked}
-                  onChange={() => toggleCheckAll()}
-                />
-              </th>
-              <th className="px-5 py-4 font-semibold">
-                {isInvoiceType ? "Facture" : "Devis"}
-              </th>
-              <th className="px-5 py-4 font-semibold">Client</th>
-              <th className="px-5 py-4 font-semibold">Date d&apos;échéance</th>
-              <th className="px-5 py-4 font-semibold">Montant</th>
-              {isInvoiceType && <th className="px-5 py-4 font-semibold">Paiement</th>}
-              {isInvoiceType && <th className="px-5 py-4 font-semibold">Prochaine échéance</th>}
-              <th className="px-5 py-4 font-semibold">Statut</th>
-              <th className="px-5 py-4 text-right font-semibold">Action</th>
-            </tr>
-          </thead>
-          <tbody className="text-sm text-ui-secondary">
-            {visibleDocuments.length === 0 && (
-              <tr className="border-t border-ui-border">
-                <td colSpan={isInvoiceType ? 9 : 7} className="px-5 py-5 text-center text-zinc-500">
-                  {searchFailed && isClientMode
-                    ? "Recherche indisponible. Réessayez plus tard."
-                    : isLoadingResults
-                    ? "Chargement des documents…"
-                    : searchTerm
-                      ? "Aucun document ne correspond à votre recherche."
-                      : isInvoiceType
-                        ? "Aucune facture trouvée"
-                        : "Aucun devis trouvé"}
-                </td>
-              </tr>
-            )}
-
-            {visibleDocuments.length > 0 &&
-              visibleDocuments.map((document) => {
-                const payment = isInvoiceType
-                  ? getInvoicePaymentSummary(document)
-                  : null;
-                const nextDueDate = payment?.instalments?.length
-                  ? payment.nextInstalment?.dueDate
-                  : isInvoiceType && !["PAID", "PAID_MANUALLY", "DRAFT"].includes(document.invoiceStatus)
-                    ? document.paymentDueAt
-                    : null;
-                return (
-                <tr
-                  key={document.id}
-                  onClick={isInvoiceType ? (event) => handleInvoiceRowClick(event, document.id) : undefined}
-                  className={`border-t border-ui-border transition-colors ${isInvoiceType ? "cursor-pointer hover:bg-ui-subtle/50" : "hover:bg-ui-subtle/50"} ${selectedInvoiceId === document.id ? "bg-ui-primary-soft/40" : ""}`}
-                >
-                  <td className="px-5 py-5 align-center">
-                    <input
-                      type="checkbox"
-                      aria-label={`Sélectionner ${document.documentNumber ?? "ce document"}`}
-                      checked={isChecked(document.id)}
-                      onChange={() => handleCheckedDocumentByID(document.id)}
-                      className="h-4 w-4 rounded border-zinc-300"
-                    />
-                  </td>
-                  <td className="px-5 py-5 align-center">
-                    <Link
-                      href={`/documents/${document.id}`}
-                      className="rounded text-ui-text underline decoration-ui-border underline-offset-4 hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary"
-                    >
-                      <p className="font-semibold ">
-                        {document.documentNumber ?? "Brouillon"}
-                      </p>
-                    </Link>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {getDocumentIssueLabel(document)}
-                    </p>
-                    {getContractInvoiceLabel(document) && (
-                      <p className="mt-1 text-xs font-medium text-primary">{getContractInvoiceLabel(document)}</p>
-                    )}
-                  </td>
-                  <td className="px-5 py-5 align-center">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-primary-soft text-xs font-semibold text-ui-primary">
-                        {document.clientName
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")}
-                      </div>
-                      <div>
-                        <div className="font-medium text-zinc-900">
-                          {document.clientName}
-                        </div>
-                        <div className="text-xs text-zinc-500">
-                          {document.clientType === "BUSINESS"
-                            ? "Entreprise"
-                            : "Particulier"}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-5 align-center">
-                    <div className="font-medium text-zinc-900">
-                      {formatDate(document.paymentDueAt)}
-                    </div>
-                    {createPaymentNote(
-                      document.paymentDueAt,
-                      document.invoiceStatus,
-                    ) && (
-                      <div className="text-xs text-rose-600">
-                        {createPaymentNote(
-                          document.paymentDueAt,
-                          document.invoiceStatus,
-                        )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-5 py-5 align-center font-semibold text-zinc-900">
-                    {document.totalPrice.toLocaleString("fr-FR", {
-                      style: "currency",
-                      currency: "EUR",
-                    })}
-                  </td>
-                  {isInvoiceType && (
-                    <td className="px-5 py-5 align-middle">
-                      <PaymentGauge document={document} />
-                    </td>
-                  )}
-                  {isInvoiceType && (
-                    <td className="px-5 py-5 align-middle">
-                      {nextDueDate ? (
-                        <div>
-                          <p className="font-medium text-ui-text">{formatDate(nextDueDate)}</p>
-                          {payment?.nextInstalment && (
-                            <p className="mt-1 text-xs text-ui-secondary">
-                              Échéance {payment.nextInstalment.instalmentNumber}/{payment.instalments?.length}
-                            </p>
-                          )}
-                          {new Date(nextDueDate) < new Date(currentDate) && (
-                            <p className="mt-1 text-xs text-ui-danger">Échue</p>
-                          )}
-                        </div>
-                      ) : <span aria-label="Aucune échéance à venir">—</span>}
-                    </td>
-                  )}
-                  <td className="px-5 py-5 align-center">
-                    <div className="flex items-center gap-2">
-                      <div className="flex min-w-28 flex-col items-start gap-2">
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-500">
-                          <span
-                            className={`h-2 w-2 rounded-full ${getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus).dotClassName}`}
-                          />
-                          {
-                            getStatusPresentation(
-                              isInvoiceType
-                                ? document.invoiceStatus
-                                : document.estimateStatus,
-                            ).label
-                          }
-                        </span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-5 align-center">
-                    <div className="flex items-center justify-end gap-2">
-                      {isInvoiceType && (
-                        <button
-                          type="button"
-                          onClick={() => toggleInvoiceDetails(document.id)}
-                          aria-label={`Voir le suivi du paiement de ${document.documentNumber ?? "ce brouillon"}`}
-                          aria-expanded={selectedInvoiceId === document.id}
-                          className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-ui-primary hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary"
-                        >
-                          Suivi
-                          <ChevronDown className={`h-4 w-4 transition-transform ${selectedInvoiceId === document.id ? "rotate-180" : ""}`} aria-hidden="true" />
-                        </button>
-                      )}
-                      {renderDocumentActions(document)}
-                    </div>
-                  </td>
-                </tr>
-              );
-              })}
-          </tbody>
-        </table>
-      </div>
-
-      {selectedInvoice && (
-        <InvoicePaymentDetails
-          document={selectedInvoice}
-          statusLabel={getStatusPresentation(selectedInvoice.invoiceStatus).label}
-          statusDotClassName={getStatusPresentation(selectedInvoice.invoiceStatus).dotClassName}
-          onClose={() => setSelectedInvoiceId(null)}
-        />
-      )}
 
       {visibleTotalPages > 1 && (
         <nav

@@ -16,7 +16,6 @@ import {
 } from "@/lib/companies/company-events";
 import {
   Building2,
-  Check,
   ChevronDown,
   ChevronRight,
   EllipsisVertical,
@@ -201,13 +200,13 @@ function MyCompanies() {
     !planAccess || ownedCompaniesCount < planAccess.maxOwnedCompanies;
 
   return (
-    <div className="mx-auto w-full max-w-6xl p-4">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 py-6 sm:px-7 sm:py-8 lg:px-9">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="mb-1 text-4xl font-title font-semibold">
+        <div className="min-w-0">
+          <h1 className="mb-1 font-title text-3xl font-semibold tracking-tight text-ui-text sm:text-4xl">
             Mes entreprises
           </h1>
-          <p className="text-gray-500">
+          <p className="text-sm text-ui-secondary sm:text-base">
             Choisissez l’entreprise utilisée pour vos prochaines factures.
           </p>
         </div>
@@ -215,19 +214,19 @@ function MyCompanies() {
           (canCreateCompany ? (
             <Link
               href="/my-companies/create"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary sm:w-auto"
             >
               <Plus className="h-4 w-4" /> Ajouter une entreprise
             </Link>
           ) : (
             <div
               title="Passer au plan PRO pour créer une entreprise supplémentaire"
-              className="cursor-not-allowed opacity-50"
+              className="w-full cursor-not-allowed opacity-50 sm:w-auto"
             >
-              <span className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white">
+              <span className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white">
                 <Plus className="h-4 w-4" /> Ajouter une entreprise
               </span>
-              <p className="mt-2 max-w-56 text-xs text-zinc-500">
+              <p className="mt-2 text-xs text-ui-secondary sm:max-w-56">
                 Passer au plan PRO pour créer jusqu’à 3 entreprises.
               </p>
             </div>
@@ -237,35 +236,35 @@ function MyCompanies() {
       {error && (
         <p
           role="alert"
-          className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mt-5 rounded-ui-control border border-ui-danger/20 bg-ui-danger-soft p-4 text-sm text-ui-danger"
         >
           {error}
         </p>
       )}
 
       {isLoading ? (
-        <p className="mt-8 text-sm text-zinc-500">
+        <p className="mt-8 text-sm text-ui-secondary">
           Chargement des entreprises…
         </p>
       ) : companies.length === 0 ? (
-        <div className="mt-8 rounded-lg border border-dashed border-zinc-300 bg-white p-10 text-center">
-          <Building2 className="mx-auto h-10 w-10 text-zinc-400" />
-          <h2 className="mt-4 font-title text-lg font-semibold">
+        <div className="mt-8 rounded-ui-card border border-dashed border-ui-border bg-ui-surface p-6 text-center shadow-ui-card sm:p-10">
+          <Building2 className="mx-auto h-10 w-10 text-ui-primary" />
+          <h2 className="mt-4 font-title text-lg font-semibold text-ui-text">
             Aucune entreprise
           </h2>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-ui-secondary">
             Créez votre première entreprise pour pouvoir établir des factures.
           </p>
           <Link
             href="/my-companies/create"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:bg-primary-hover"
+            className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-ui-control bg-ui-primary px-4 py-2 text-sm font-semibold text-white hover:bg-ui-primary-hover focus-visible:outline-2 focus-visible:outline-ui-primary sm:w-auto"
           >
             <Plus className="h-4 w-4" /> Ajouter une entreprise
           </Link>
         </div>
       ) : (
         <>
-          <ul className="mt-8 grid gap-4 lg:grid-cols-2">
+          <ul className="mt-8 grid min-w-0 gap-4 lg:grid-cols-2">
             {visibleCompanies.map((company) => {
               const isActive = company.id === activeCompanyId;
               const isOwner = company.ownerId === user?.id;
@@ -274,20 +273,20 @@ function MyCompanies() {
               return (
                 <li
                   key={company.id}
-                  className={`rounded-lg border p-5 ${isClosed ? "border-red-100 bg-red-50/70" : company.isHidden ? "border-zinc-200 bg-zinc-50 opacity-60 grayscale" : "border-zinc-200 bg-white"} ${isActive ? "ring-1 ring-primary" : ""}`}
+                  className={`min-w-0 rounded-ui-card border p-4 shadow-ui-card sm:p-5 ${isClosed ? "border-ui-danger/20 bg-ui-danger-soft/30" : "border-ui-border bg-ui-surface"} ${isActive ? "border-ui-primary/50 ring-1 ring-ui-primary/40" : ""}`}
                 >
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="relative min-w-0 pr-10">
                     <div className="flex min-w-0 gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Building2 className="h-5 w-5" />
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
+                        <Building2 className="h-5 w-5" aria-hidden="true" />
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h2 className="truncate font-title font-semibold text-zinc-900">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <h2 className="min-w-0 break-words font-title font-semibold text-ui-text">
                             {company.name}
                           </h2>
                           {!company.isPaymentAccountConnected && (
-                            <div title="Compte de paiment GoCardless non connecté">
+                            <div className="shrink-0" title="Compte de paiement GoCardless non connecté">
                               <TriangleAlert className="w-4 h-4 text-red-500" />
                             </div>
                           )}
@@ -295,30 +294,25 @@ function MyCompanies() {
                           {company?.companyPaymentAccount &&
                             company.companyPaymentAccount.verificationStatus ===
                               "NOT_VERIFIED" && (
-                              <div title="Compte de paiment GoCardless non vérifié">
+                              <div className="shrink-0" title="Compte de paiement GoCardless non vérifié">
                                 <TriangleAlert className="w-4 h-4 text-orange-500" />
                               </div>
                             )}
                         </div>
-                        <p className="truncate text-sm text-zinc-500">
+                        <p className="truncate text-sm text-ui-secondary" title={company.email}>
                           {company.email}
                         </p>
-                        <p className="mt-1 text-sm text-zinc-500">
+                        <p className="mt-1 break-words text-sm text-ui-secondary">
                           {company.city}, {company.country}
                         </p>
+                        {isClosed && (
+                          <span className="mt-2 inline-flex rounded-full bg-ui-danger-soft px-2 py-1 text-xs font-semibold text-ui-danger">
+                            Fermée
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <div className="relative flex shrink-0 items-start gap-2">
-                      {isClosed && (
-                        <span className="rounded-full bg-red-100 py-2 text-xs font-semibold text-red-700">
-                          Fermée
-                        </span>
-                      )}
-                      {isActive && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-                          <Check className="h-3 w-3" /> Active
-                        </span>
-                      )}
+                    <div className="absolute right-0 top-0">
                       <button
                         type="button"
                         aria-label={`Actions pour ${company.name}`}
@@ -326,18 +320,18 @@ function MyCompanies() {
                         onClick={() =>
                           setOpenMenuCompanyId(isMenuOpen ? null : company.id)
                         }
-                        className="rounded-md px-2 pb-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                        className="rounded-ui-control p-2 text-ui-secondary hover:bg-ui-subtle hover:text-ui-text focus-visible:outline-2 focus-visible:outline-ui-primary"
                       >
                         <EllipsisVertical className="h-5 w-5" />
                       </button>
                       {isMenuOpen && (
-                        <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-md border border-zinc-200 bg-white p-1">
+                        <div className="absolute right-0 top-full z-20 mt-1 w-56 max-w-[calc(100vw-3rem)] rounded-ui-control border border-ui-border bg-ui-surface p-1 shadow-ui-popover">
                           {isOwner && isClosed && (
                             <button
                               type="button"
                               disabled={isActionPending}
                               onClick={() => void handleOwnedAction(company)}
-                              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                             >
                               <RotateCcw className="h-4 w-4" /> Réactiver
                               l’entreprise
@@ -352,7 +346,7 @@ function MyCompanies() {
                                   ? void handleOwnedAction(company)
                                   : setCompanyToClose(company)
                               }
-                              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                             >
                               {isClosed ? (
                                 <RotateCcw className="h-4 w-4" />
@@ -371,7 +365,7 @@ function MyCompanies() {
                               onClick={() =>
                                 void handleVisibilityAction(company)
                               }
-                              className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                             >
                               {company.isHidden ? (
                                 <Eye className="h-4 w-4" />
@@ -387,11 +381,12 @@ function MyCompanies() {
                       )}
                     </div>
                   </div>
-                  <div className="mt-5 flex flex-wrap gap-2 border-t border-zinc-100 pt-4">
+                  <div className="mt-5 grid grid-cols-2 gap-2 border-t border-ui-border pt-4 min-[400px]:flex min-[400px]:flex-wrap">
                     <button
+                      type="button"
                       onClick={() => void handleSelect(company.id)}
                       disabled={isActive || company.isHidden}
-                      className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-50"
+                      className={`col-span-2 min-h-10 rounded-ui-control px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-default min-[400px]:w-auto ${isActive ? "bg-ui-primary-soft text-ui-primary" : "bg-ui-primary text-white enabled:hover:bg-ui-primary-hover disabled:opacity-50"}`}
                     >
                       {isActive
                         ? "Entreprise active"
@@ -400,15 +395,16 @@ function MyCompanies() {
                     {isOwner && (
                       <Link
                         href={`/my-companies/${company.id}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                        className="inline-flex min-h-10 items-center justify-center gap-1 rounded-ui-control border border-ui-border px-3 py-2 text-sm font-medium text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary"
                       >
                         <Eye className="h-4 w-4" /> Voir
                       </Link>
                     )}
                     {!isClosed && isOwner && (
                       <button
+                        type="button"
                         onClick={() => setCompanyToDelete(company)}
-                        className="inline-flex items-center gap-1 rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600"
+                        className="inline-flex min-h-10 items-center justify-center gap-1 rounded-ui-control border border-ui-danger/30 px-3 py-2 text-sm font-medium text-ui-danger hover:bg-ui-danger-soft focus-visible:outline-2 focus-visible:outline-ui-danger"
                       >
                         <Trash2 className="h-4 w-4" /> Supprimer
                       </button>
@@ -419,11 +415,11 @@ function MyCompanies() {
             })}
           </ul>
           {hiddenCompanies.length > 0 && (
-            <section className="mt-8 border-t border-zinc-200 pt-8">
+            <section className="mt-8 border-t border-ui-border pt-8">
               <button
                 type="button"
                 onClick={() => setShowHiddenCompanies((current) => !current)}
-                className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-white px-4 py-3 text-left text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
+                className="flex w-full items-center justify-between rounded-ui-control border border-ui-border bg-ui-surface px-4 py-3 text-left text-sm font-semibold text-ui-text shadow-ui-card hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary"
               >
                 <span>Entreprises masquées ({hiddenCompanies.length})</span>
                 {showHiddenCompanies ? (
@@ -433,7 +429,7 @@ function MyCompanies() {
                 )}
               </button>
               {showHiddenCompanies && (
-                <ul className="mt-4 grid gap-4 lg:grid-cols-2">
+                <ul className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
                   {hiddenCompanies.map((company) => {
                     const isActive = company.id === activeCompanyId;
                     const isOwner = company.ownerId === user?.id;
@@ -442,31 +438,31 @@ function MyCompanies() {
                     return (
                       <li
                         key={company.id}
-                        className={`rounded-lg border p-5 ${isClosed ? "border-red-100 bg-red-50/70" : "border-zinc-200 bg-zinc-50 opacity-60 grayscale"} ${isActive ? "ring-1 ring-primary" : ""}`}
+                        className={`min-w-0 rounded-ui-card border p-4 shadow-ui-card sm:p-5 ${isClosed ? "border-ui-danger/20 bg-ui-danger-soft/30" : "border-ui-border bg-ui-subtle"} ${isActive ? "ring-1 ring-ui-primary/40" : ""}`}
                       >
-                        <div className="flex items-start justify-between gap-4">
+                        <div className="relative min-w-0 pr-10">
                           <div className="flex min-w-0 gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                              <Building2 className="h-5 w-5" />
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui-control bg-ui-primary-soft text-ui-primary">
+                              <Building2 className="h-5 w-5" aria-hidden="true" />
                             </div>
                             <div className="min-w-0">
-                              <h2 className="truncate font-title font-semibold text-zinc-900">
+                              <h2 className="break-words font-title font-semibold text-ui-text">
                                 {company.name}
                               </h2>
-                              <p className="truncate text-sm text-zinc-500">
+                              <p className="truncate text-sm text-ui-secondary" title={company.email}>
                                 {company.email}
                               </p>
-                              <p className="mt-1 text-sm text-zinc-500">
+                              <p className="mt-1 break-words text-sm text-ui-secondary">
                                 {company.city}, {company.country}
                               </p>
+                              {isClosed && (
+                                <span className="mt-2 inline-flex rounded-full bg-ui-danger-soft px-2 py-1 text-xs font-semibold text-ui-danger">
+                                  Fermée
+                                </span>
+                              )}
                             </div>
                           </div>
-                          <div className="relative flex shrink-0 items-center gap-2">
-                            {isClosed && (
-                              <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-700">
-                                Fermée
-                              </span>
-                            )}
+                          <div className="absolute right-0 top-0">
                             <button
                               type="button"
                               aria-label={`Actions pour ${company.name}`}
@@ -476,12 +472,12 @@ function MyCompanies() {
                                   isMenuOpen ? null : company.id,
                                 )
                               }
-                              className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
+                              className="rounded-ui-control p-2 text-ui-secondary hover:bg-ui-surface hover:text-ui-text focus-visible:outline-2 focus-visible:outline-ui-primary"
                             >
                               <EllipsisVertical className="h-5 w-5" />
                             </button>
                             {isMenuOpen && (
-                              <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-md border border-zinc-200 bg-white p-1">
+                              <div className="absolute right-0 top-full z-20 mt-1 w-56 max-w-[calc(100vw-3rem)] rounded-ui-control border border-ui-border bg-ui-surface p-1 shadow-ui-popover">
                                 {isOwner && isClosed && (
                                   <button
                                     type="button"
@@ -489,7 +485,7 @@ function MyCompanies() {
                                     onClick={() =>
                                       void handleOwnedAction(company)
                                     }
-                                    className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                                   >
                                     <RotateCcw className="h-4 w-4" /> Réactiver
                                     l’entreprise
@@ -500,7 +496,7 @@ function MyCompanies() {
                                     type="button"
                                     disabled={isActionPending}
                                     onClick={() => setCompanyToClose(company)}
-                                    className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                                   >
                                     <Power className="h-4 w-4" /> Fermer
                                     l’entreprise
@@ -512,7 +508,7 @@ function MyCompanies() {
                                   onClick={() =>
                                     void handleVisibilityAction(company)
                                   }
-                                  className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50"
                                 >
                                   <Eye className="h-4 w-4" /> Démasquer
                                   l’entreprise
@@ -533,19 +529,19 @@ function MyCompanies() {
 
       {companyToDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-company-title"
         >
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
+          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-popover sm:p-6">
             <h2
               id="delete-company-title"
-              className="font-title text-xl font-semibold text-zinc-900"
+              className="font-title text-xl font-semibold text-ui-text"
             >
               Supprimer cette entreprise ?
             </h2>
-            <p className="mt-3 text-sm text-zinc-600">
+            <p className="mt-3 text-sm text-ui-secondary">
               Vous allez supprimer « {companyToDelete.name} ». Cette action est
               irréversible. Les entreprises ayant déjà des factures ne peuvent
               pas être supprimées.
@@ -555,7 +551,7 @@ function MyCompanies() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setCompanyToDelete(null)}
-                className="rounded-md border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700"
+                className="min-h-10 rounded-ui-control border border-ui-border px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-subtle disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -563,7 +559,7 @@ function MyCompanies() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void handleDelete()}
-                className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-10 rounded-ui-control bg-ui-danger px-4 py-2 text-sm font-semibold text-white hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isDeleting ? "Suppression…" : "Supprimer définitivement"}
               </button>
@@ -574,25 +570,25 @@ function MyCompanies() {
 
       {companyToClose && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="close-company-title"
         >
-          <div className="w-full max-w-md rounded-lg bg-white p-6">
+          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-ui-card border border-ui-border bg-ui-surface p-5 shadow-ui-popover sm:p-6">
             <h2
               id="close-company-title"
-              className="font-title text-xl font-semibold text-zinc-900"
+              className="font-title text-xl font-semibold text-ui-text"
             >
               Fermer cette entreprise ?
             </h2>
-            <p className="mt-3 text-sm text-zinc-600">
+            <p className="mt-3 text-sm text-ui-secondary">
               Les informations et documents émis seront conservés pour
               consultation, mais toute nouvelle activité sera bloquée.
             </p>
             <label
               htmlFor="closingReason"
-              className="mt-5 block text-sm font-semibold text-zinc-800"
+              className="mt-5 block text-sm font-semibold text-ui-text"
             >
               Motif de fermeture
             </label>
@@ -602,7 +598,7 @@ function MyCompanies() {
               onChange={(event) => setClosingReason(event.target.value)}
               rows={4}
               placeholder="Ex. cessation d’activité"
-              className="mt-2 w-full rounded-md border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-primary"
+              className="mt-2 w-full rounded-ui-control border border-ui-border bg-ui-surface px-3 py-2 text-sm text-ui-text outline-none focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15"
             />
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <button
@@ -612,7 +608,7 @@ function MyCompanies() {
                   setCompanyToClose(null);
                   setClosingReason("");
                 }}
-                className="rounded-md border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-700"
+                className="min-h-10 rounded-ui-control border border-ui-border px-4 py-2 text-sm font-semibold text-ui-text hover:bg-ui-subtle disabled:opacity-50"
               >
                 Annuler
               </button>
@@ -620,7 +616,7 @@ function MyCompanies() {
                 type="button"
                 disabled={isActionPending || !closingReason.trim()}
                 onClick={() => void handleClose()}
-                className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="min-h-10 rounded-ui-control bg-ui-danger px-4 py-2 text-sm font-semibold text-white hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isActionPending ? "Fermeture…" : "Confirmer la fermeture"}
               </button>

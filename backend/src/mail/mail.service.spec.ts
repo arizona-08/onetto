@@ -239,6 +239,8 @@ describe('MailService templates', () => {
 
     expect(mail.html).toContain('Consulter le devis');
     expect(mail.html).toContain('secure-token');
+    expect(mail.html).toContain('copie PDF du devis est jointe');
+    expect(mail.text).toContain('copie PDF du devis est jointe');
   });
 
   it('génère le message de relance et le bouton de paiement', () => {
