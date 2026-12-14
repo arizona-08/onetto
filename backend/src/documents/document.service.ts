@@ -60,20 +60,26 @@ export class DocumentService {
       const { lineItems, type = 'ESTIMATE', ...documentData } = data;
       assertValidDocumentLines(lineItems);
       const companyId = await this.getActiveCompanyId(user, true);
+
       if (data.instalmentsDetails) {
         await this.planAccessService.assertFeatureAvailable(
           companyId,
           'instalments',
         );
       }
+
       if (data.depositPlan && type !== 'ESTIMATE') {
-        throw new BadRequestException('Le plan d’acomptes est réservé aux devis.');
+        throw new BadRequestException(
+          'Le plan d’acomptes est réservé aux devis.',
+        );
       }
+
       if (data.depositPlan && data.instalmentsDetails) {
         throw new BadRequestException(
           'Choisissez soit des acomptes, soit un paiement en plusieurs fois.',
         );
       }
+
       const versionGroupId = randomUUID();
 
       const totalPriceExludingTax = lineItems.reduce((acc, item) => {
@@ -147,6 +153,7 @@ export class DocumentService {
             data.instalmentsDetails,
           );
         }
+
         if (type === 'ESTIMATE' && data.depositPlan) {
           await this.syncContractPaymentPlan(
             prisma,
@@ -167,6 +174,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la création de la facture.',
       );
@@ -199,15 +207,21 @@ export class DocumentService {
       }
 
       if (data.depositPlan && document.type !== 'ESTIMATE') {
-        throw new BadRequestException('Le plan d’acomptes est réservé aux devis.');
+        throw new BadRequestException(
+          'Le plan d’acomptes est réservé aux devis.',
+        );
       }
+
       if (data.depositPlan && data.instalmentsDetails) {
         throw new BadRequestException(
           'Choisissez soit des acomptes, soit un paiement en plusieurs fois.',
         );
       }
+
       if (document.type === 'ESTIMATE' && document.estimateStatus !== 'DRAFT') {
-        throw new BadRequestException('Un devis déjà envoyé ne peut plus être modifié.');
+        throw new BadRequestException(
+          'Un devis déjà envoyé ne peut plus être modifié.',
+        );
       }
 
       if (document.type === 'INVOICE' && document.isFromEstimate !== false) {
@@ -349,6 +363,7 @@ export class DocumentService {
             updatedDocument,
             data.instalmentsDetails,
           );
+
           if (updatedDocument.type === 'ESTIMATE') {
             await this.syncContractPaymentPlan(
               prisma,
@@ -370,6 +385,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la mise à jour du document.',
       );
@@ -415,6 +431,7 @@ export class DocumentService {
     );
 
     const firstDueDate = parseDateOnly(instalmentsDetails.firstDueDate);
+
     if (Number.isNaN(firstDueDate.getTime())) {
       throw new BadRequestException(
         'La date de première échéance est invalide.',
@@ -467,16 +484,24 @@ export class DocumentService {
       where: { estimateId },
       select: { id: true, acceptedAt: true, acceptanceRequestedAt: true },
     });
+
     if (existing?.acceptedAt || existing?.acceptanceRequestedAt) {
-      throw new BadRequestException('Le plan en cours d’autorisation ou déjà accepté ne peut plus être modifié.');
+      throw new BadRequestException(
+        'Le plan en cours d’autorisation ou déjà accepté ne peut plus être modifié.',
+      );
     }
+
     if (!input) {
       if (existing) {
-        await prisma.contractPaymentStage.deleteMany({ where: { planId: existing.id } });
+        await prisma.contractPaymentStage.deleteMany({
+          where: { planId: existing.id },
+        });
         await prisma.contractPaymentPlan.delete({ where: { id: existing.id } });
       }
+
       return;
     }
+
     const totalAmountInCents = new Prisma.Decimal(totalPrice)
       .times(100)
       .toDecimalPlaces(0)
@@ -494,9 +519,13 @@ export class DocumentService {
       : await prisma.contractPaymentPlan.create({
           data: { estimateId, totalAmountInCents },
         });
+
     if (existing) {
-      await prisma.contractPaymentStage.deleteMany({ where: { planId: plan.id } });
+      await prisma.contractPaymentStage.deleteMany({
+        where: { planId: plan.id },
+      });
     }
+
     await prisma.contractPaymentStage.createMany({
       data: stages.map((stage) => ({
         ...stage,
@@ -547,6 +576,7 @@ export class DocumentService {
       assertValidDocumentLines(document.services);
 
       const estimatePaymentMode = document.invoicePaymentMode;
+
       if (
         estimatePaymentMode?.paymentMode === 'INSTALMENTS' &&
         (!estimatePaymentMode.firstDueDate ||
@@ -571,7 +601,8 @@ export class DocumentService {
             clientSiren: document.clientSiren,
             clientVatNumber: document.clientVatNumber,
             clientElectronicAddress: document.clientElectronicAddress,
-            clientElectronicAddressScheme: document.clientElectronicAddressScheme,
+            clientElectronicAddressScheme:
+              document.clientElectronicAddressScheme,
             operationNature: document.operationNature,
             clientIsVatTaxable: document.clientIsVatTaxable,
             clientForeignIdentifier: document.clientForeignIdentifier,
@@ -595,6 +626,7 @@ export class DocumentService {
             paymentDueAt: document.paymentDueAt,
           },
         });
+
         for (const service of document.services) {
           await prisma.documentService.create({
             data: {
@@ -610,6 +642,7 @@ export class DocumentService {
             },
           });
         }
+
         await this.syncInvoiceInstalmentPlan(
           prisma,
           created,
@@ -617,7 +650,9 @@ export class DocumentService {
             estimatePaymentMode.firstDueDate &&
             estimatePaymentMode.numberOfInstalments
             ? {
-                numberOfInstalments: estimatePaymentMode.numberOfInstalments as 2 | 3,
+                numberOfInstalments: estimatePaymentMode.numberOfInstalments as
+                  | 2
+                  | 3,
                 firstDueDate: estimatePaymentMode.firstDueDate
                   .toISOString()
                   .slice(0, 10),
@@ -635,6 +670,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la conversion du devis en facture.',
       );
@@ -702,7 +738,12 @@ export class DocumentService {
                 sequence: true,
                 percentage: true,
                 payment: { select: { providerPaymentId: true } },
-                plan: { select: { mandateStatus: true, stages: { select: { kind: true } } } },
+                plan: {
+                  select: {
+                    mandateStatus: true,
+                    stages: { select: { kind: true } },
+                  },
+                },
               },
             },
             contractPaymentPlan: {
@@ -712,7 +753,9 @@ export class DocumentService {
                 stages: {
                   select: {
                     cancelledAt: true,
-                    invoice: { select: { invoiceStatus: true, deliveryState: true } },
+                    invoice: {
+                      select: { invoiceStatus: true, deliveryState: true },
+                    },
                   },
                 },
               },
@@ -774,7 +817,12 @@ export class DocumentService {
               sequence: true,
               percentage: true,
               payment: { select: { providerPaymentId: true } },
-              plan: { select: { mandateStatus: true, stages: { select: { kind: true } } } },
+              plan: {
+                select: {
+                  mandateStatus: true,
+                  stages: { select: { kind: true } },
+                },
+              },
             },
           },
           contractPaymentPlan: {
@@ -784,7 +832,9 @@ export class DocumentService {
               stages: {
                 select: {
                   cancelledAt: true,
-                  invoice: { select: { invoiceStatus: true, deliveryState: true } },
+                  invoice: {
+                    select: { invoiceStatus: true, deliveryState: true },
+                  },
                 },
               },
             },
@@ -973,10 +1023,14 @@ export class DocumentService {
         amount: 0,
       };
     });
+
     for (const invoice of monthlyInvoices) {
       const key = `${invoice.createdAt.getFullYear()}-${invoice.createdAt.getMonth()}`;
       const month = revenueByMonth.find((item) => item.key === key);
-      if (month) month.amount += invoice.totalPrice;
+
+      if (month) {
+        month.amount += invoice.totalPrice;
+      }
     }
 
     const estimatesSent = estimates.filter(
@@ -1151,8 +1205,11 @@ export class DocumentService {
       const month = byKey.get(
         `${invoice.createdAt.getFullYear()}-${invoice.createdAt.getMonth()}`,
       );
-      if (month && invoice.createdAt >= since)
+
+      if (month && invoice.createdAt >= since) {
         month.billed += invoice.totalPrice;
+      }
+
       const paidPayments = invoice.payByBankPayments.filter(
         (payment) => payment.status === 'SUCCESS',
       );
@@ -1175,12 +1232,16 @@ export class DocumentService {
           item.paidAt ? [item.paidAt] : [],
         ),
       ].sort((a, b) => b.getTime() - a.getTime())[0];
+
       if (paidDate) {
         const collectedMonth = byKey.get(
           `${paidDate.getFullYear()}-${paidDate.getMonth()}`,
         );
-        if (collectedMonth && paidDate >= since)
+
+        if (collectedMonth && paidDate >= since) {
           collectedMonth.collected += collectedAmount;
+        }
+
         paymentDelayDaysTotal += Math.max(
           0,
           Math.round(
@@ -1189,22 +1250,39 @@ export class DocumentService {
         );
         paymentDelayCount += 1;
       }
-      if (['PAID', 'PAID_MANUALLY'].includes(invoice.invoiceStatus))
+
+      if (['PAID', 'PAID_MANUALLY'].includes(invoice.invoiceStatus)) {
         clientTotals.set(
           invoice.clientName,
           (clientTotals.get(invoice.clientName) ?? 0) + invoice.totalPrice,
         );
+      }
+
       if (invoice.invoiceInstalmentPlan) {
         instalmentAmount += invoice.totalPrice;
         const count =
           invoice.invoiceInstalmentPlan.invoicePaymentInstalments.length;
-        if (count === 2) twoInstalments += 1;
-        if (count >= 3) threePlusInstalments += 1;
+
+        if (count === 2) {
+          twoInstalments += 1;
+        }
+
+        if (count >= 3) {
+          threePlusInstalments += 1;
+        }
+
         for (const instalment of invoice.invoiceInstalmentPlan
           .invoicePaymentInstalments) {
-          if (instalment.instalmentStatus === 'SUCCESS') continue;
-          if (instalment.dueDate < now) overdueInstalments += 1;
-          else upcomingInstalments += 1;
+          if (instalment.instalmentStatus === 'SUCCESS') {
+            continue;
+          }
+
+          if (instalment.dueDate < now) {
+            overdueInstalments += 1;
+          } else {
+            upcomingInstalments += 1;
+          }
+
           const key = `${instalment.dueDate.getFullYear()}-${String(instalment.dueDate.getMonth() + 1).padStart(2, '0')}`;
           forecast.set(
             key,
@@ -1213,6 +1291,7 @@ export class DocumentService {
         }
       } else {
         payByBankAmount += invoice.totalPrice;
+
         if (!['PAID', 'PAID_MANUALLY'].includes(invoice.invoiceStatus)) {
           const key = `${invoice.paymentDueAt.getFullYear()}-${String(invoice.paymentDueAt.getMonth() + 1).padStart(2, '0')}`;
           forecast.set(key, (forecast.get(key) ?? 0) + invoice.totalPrice);
@@ -1320,6 +1399,7 @@ export class DocumentService {
     });
 
     const forecast = new Map<string, number>();
+
     for (const invoice of invoices) {
       const instalments =
         invoice.invoiceInstalmentPlan?.invoicePaymentInstalments ?? [];
@@ -1367,10 +1447,33 @@ export class DocumentService {
             select: { provider: true },
           },
           contractPaymentPlan: {
-            include: { stages: { include: { payment: true, invoice: { select: { id: true, documentNumber: true, invoiceStatus: true, totalPrice: true, sentAt: true } } }, orderBy: { sequence: 'asc' } } },
+            include: {
+              stages: {
+                include: {
+                  payment: true,
+                  invoice: {
+                    select: {
+                      id: true,
+                      documentNumber: true,
+                      invoiceStatus: true,
+                      totalPrice: true,
+                      sentAt: true,
+                    },
+                  },
+                },
+                orderBy: { sequence: 'asc' },
+              },
+            },
           },
           contractStageInvoice: {
-            include: { plan: { include: { estimate: { include: { services: true } }, stages: { include: { invoice: true } } } } },
+            include: {
+              plan: {
+                include: {
+                  estimate: { include: { services: true } },
+                  stages: { include: { invoice: true } },
+                },
+              },
+            },
           },
           invoiceInstalmentPlan: {
             include: {
@@ -1425,6 +1528,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       console.error('Error fetching document by ID:', error);
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la récupération du document.',
@@ -1434,19 +1538,24 @@ export class DocumentService {
 
   async generateDocumentPdf(documentId: string, user: User): Promise<Buffer> {
     const document = await this.getDocumentById(documentId, user, true);
+
     if (document.sentAt && document.urlDocumentPdf?.startsWith('companies/')) {
       return this.storage.getOperationalDocumentPdf(
         document.urlDocumentPdf,
         document.documentPdfSha256,
       );
     }
+
     const company = await this.getInvoiceCompany(document.companyId);
     const pdf = await this.pdfService.generate({
       ...document,
       company,
     });
-    if (document.sentAt)
+
+    if (document.sentAt) {
       await this.storeDocumentPdf(document.id, document.companyId, pdf);
+    }
+
     return pdf;
   }
 
@@ -1542,8 +1651,10 @@ export class DocumentService {
       },
     );
 
-    if (!negociation || negociation.document.company.status === 'CLOSED')
+    if (!negociation || negociation.document.company.status === 'CLOSED') {
       return null;
+    }
+
     const access = await this.planAccessService.getCompanyAccess(
       negociation.document.companyId,
     );
@@ -1567,25 +1678,55 @@ export class DocumentService {
         where: {
           negociationToken,
           status: 'PENDING',
-          document: { type: 'ESTIMATE', estimateStatus: 'SENT', isLastVersion: true, company: { status: 'ACTIVE' } },
+          document: {
+            type: 'ESTIMATE',
+            estimateStatus: 'SENT',
+            isLastVersion: true,
+            company: { status: 'ACTIVE' },
+          },
         },
-        select: { document: { select: { companyId: true, totalPrice: true, contractPaymentPlan: { select: { id: true, acceptanceRequestedAt: true } } } } },
+        select: {
+          document: {
+            select: {
+              companyId: true,
+              totalPrice: true,
+              contractPaymentPlan: {
+                select: { id: true, acceptanceRequestedAt: true },
+              },
+            },
+          },
+        },
       });
-    if (!pendingNegociation) return null;
-    if (pendingNegociation.document.contractPaymentPlan?.acceptanceRequestedAt) {
-      throw new BadRequestException('L’autorisation du mandat SEPA est déjà en cours pour ce devis.');
+
+    if (!pendingNegociation) {
+      return null;
+    }
+
+    if (
+      pendingNegociation.document.contractPaymentPlan?.acceptanceRequestedAt
+    ) {
+      throw new BadRequestException(
+        'L’autorisation du mandat SEPA est déjà en cours pour ce devis.',
+      );
     }
 
     await this.planAccessService.assertFeatureAvailable(
       pendingNegociation.document.companyId,
       'negotiation',
     );
+
     if (proposedDeposits && !pendingNegociation.document.contractPaymentPlan) {
-      throw new BadRequestException('Ce devis ne comporte pas de plan d’acomptes.');
+      throw new BadRequestException(
+        'Ce devis ne comporte pas de plan d’acomptes.',
+      );
     }
+
     const proposedPaymentStages = proposedDeposits
       ? buildContractStages(
-          new Prisma.Decimal(pendingNegociation.document.totalPrice).times(100).toDecimalPlaces(0).toNumber(),
+          new Prisma.Decimal(pendingNegociation.document.totalPrice)
+            .times(100)
+            .toDecimalPlaces(0)
+            .toNumber(),
           proposedDeposits,
           proposedBalanceCondition,
         )
@@ -1612,8 +1753,11 @@ export class DocumentService {
         where: { estimateId: negociation.documentId },
         select: { id: true, acceptanceRequestedAt: true },
       });
+
       if (contract?.acceptanceRequestedAt) {
-        throw new BadRequestException('L’autorisation du mandat SEPA est déjà en cours pour ce devis.');
+        throw new BadRequestException(
+          'L’autorisation du mandat SEPA est déjà en cours pour ce devis.',
+        );
       }
 
       await prisma.estimateNegociation.update({
@@ -1631,7 +1775,8 @@ export class DocumentService {
 
       return { success: true, documentId: negociation.documentId };
     });
-    if (result)
+
+    if (result) {
       await this.notifications.notifyCompany({
         companyId: pendingNegociation.document.companyId,
         type: 'ESTIMATE_RENEGOTIATED',
@@ -1640,6 +1785,8 @@ export class DocumentService {
         href: `/documents/${result.documentId}`,
         deduplicationKey: `estimate:${result.documentId}:renegotiated`,
       });
+    }
+
     return result;
   }
 
@@ -1655,7 +1802,12 @@ export class DocumentService {
         where: {
           negociationToken,
           status: 'PENDING',
-          document: { type: 'ESTIMATE', estimateStatus: 'SENT', isLastVersion: true, company: { status: 'ACTIVE' } },
+          document: {
+            type: 'ESTIMATE',
+            estimateStatus: 'SENT',
+            isLastVersion: true,
+            company: { status: 'ACTIVE' },
+          },
         },
         select: { id: true, documentId: true },
       });
@@ -1668,11 +1820,17 @@ export class DocumentService {
         where: { estimateId: negociation.documentId },
         select: { id: true, acceptanceRequestedAt: true },
       });
+
       if (status === 'ACCEPTED' && contract) {
-        throw new BadRequestException('Ce devis doit être accepté avec l’autorisation du mandat SEPA.');
+        throw new BadRequestException(
+          'Ce devis doit être accepté avec l’autorisation du mandat SEPA.',
+        );
       }
+
       if (status === 'REJECTED' && contract?.acceptanceRequestedAt) {
-        throw new BadRequestException('L’autorisation du mandat SEPA est déjà en cours pour ce devis.');
+        throw new BadRequestException(
+          'L’autorisation du mandat SEPA est déjà en cours pour ce devis.',
+        );
       }
 
       await prisma.estimateNegociation.update({
@@ -1686,6 +1844,7 @@ export class DocumentService {
           data: { estimateStatus: status },
         });
       }
+
       if (status === 'ACCEPTED') {
         await prisma.contractPaymentPlan.updateMany({
           where: { estimateId: negociation.documentId, acceptedAt: null },
@@ -1698,6 +1857,7 @@ export class DocumentService {
 
       return { success: true, documentId: negociation.documentId };
     });
+
     if (result) {
       const negotiation =
         await this.prismaService.estimateNegociation.findUnique({
@@ -1706,7 +1866,8 @@ export class DocumentService {
             document: { select: { companyId: true, documentNumber: true } },
           },
         });
-      if (negotiation)
+
+      if (negotiation) {
         await this.notifications.notifyCompany({
           companyId: negotiation.document.companyId,
           type:
@@ -1716,7 +1877,9 @@ export class DocumentService {
           href: `/documents/${result.documentId}`,
           deduplicationKey: `estimate:${result.documentId}:${status.toLowerCase()}`,
         });
+      }
     }
+
     return result;
   }
 
@@ -1725,7 +1888,11 @@ export class DocumentService {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM "EstimateNegociation" WHERE "negociationToken" = ${negociationToken} FOR UPDATE
       `;
-      if (!locked.length) throw new BadRequestException('Ce devis ne peut plus être accepté.');
+
+      if (!locked.length) {
+        throw new BadRequestException('Ce devis ne peut plus être accepté.');
+      }
+
       const negotiation = await tx.estimateNegociation.findUnique({
         where: { negociationToken },
         select: {
@@ -1737,7 +1904,11 @@ export class DocumentService {
               isLastVersion: true,
               company: { select: { status: true } },
               contractPaymentPlan: {
-                select: { id: true, authorizationToken: true, cancelledAt: true },
+                select: {
+                  id: true,
+                  authorizationToken: true,
+                  cancelledAt: true,
+                },
               },
             },
           },
@@ -1745,6 +1916,7 @@ export class DocumentService {
       });
       const estimate = negotiation?.document;
       const plan = estimate?.contractPaymentPlan;
+
       if (
         negotiation?.status !== 'PENDING' ||
         estimate?.type !== 'ESTIMATE' ||
@@ -1756,12 +1928,15 @@ export class DocumentService {
       ) {
         throw new BadRequestException('Ce devis ne peut plus être accepté.');
       }
+
       const requestedAt = new Date();
       await tx.contractPaymentPlan.updateMany({
         where: { id: plan.id, acceptanceRequestedAt: null, acceptedAt: null },
         data: {
           acceptanceRequestedAt: requestedAt,
-          authorizationExpiresAt: new Date(requestedAt.getTime() + 30 * 86_400_000),
+          authorizationExpiresAt: new Date(
+            requestedAt.getTime() + 30 * 86_400_000,
+          ),
         },
       });
       return plan.authorizationToken;
@@ -1828,8 +2003,11 @@ export class DocumentService {
     planChoice?: 'ORIGINAL' | 'CLIENT',
   ) {
     if (planChoice && planChoice !== 'ORIGINAL' && planChoice !== 'CLIENT') {
-      throw new BadRequestException('Le choix du plan d’acomptes est invalide.');
+      throw new BadRequestException(
+        'Le choix du plan d’acomptes est invalide.',
+      );
     }
+
     const companyId = await this.getActiveCompanyId(user, true);
     const sourceDocument = await this.prismaService.document.findFirst({
       where: {
@@ -1868,9 +2046,13 @@ export class DocumentService {
       });
 
       if (planChoice && !sourceDocument.contractPaymentPlan) {
-        throw new BadRequestException('Ce devis ne comporte pas de plan d’acomptes.');
+        throw new BadRequestException(
+          'Ce devis ne comporte pas de plan d’acomptes.',
+        );
       }
+
       let contractStages: ReturnType<typeof buildContractStages> | null = null;
+
       if (sourceDocument.contractPaymentPlan) {
         const negotiation = await prisma.estimateNegociation.findFirst({
           where: { documentId: sourceDocument.id, status: 'RENEGOCIATED' },
@@ -1878,37 +2060,58 @@ export class DocumentService {
           select: { proposedPaymentStages: true },
         });
         const proposed = negotiation?.proposedPaymentStages;
-        const proposedStages = Array.isArray(proposed) && proposed.length > 0
-          ? proposed as Array<{ kind: string; percentage: number; triggerCondition: string }>
-          : null;
-        const revisedStages = proposedStages && (
-          proposedStages.length !== sourceDocument.contractPaymentPlan.stages.length ||
-          proposedStages.some((stage, index) => {
-            const original = sourceDocument.contractPaymentPlan?.stages[index];
-            return stage.kind !== original?.kind ||
-              stage.percentage !== original?.percentage ||
-              stage.triggerCondition.trim() !== original?.triggerCondition.trim();
-          })
-        ) ? proposedStages : null;
+        const proposedStages =
+          Array.isArray(proposed) && proposed.length > 0
+            ? (proposed as Array<{
+                kind: string;
+                percentage: number;
+                triggerCondition: string;
+              }>)
+            : null;
+        const revisedStages =
+          proposedStages &&
+          (proposedStages.length !==
+            sourceDocument.contractPaymentPlan.stages.length ||
+            proposedStages.some((stage, index) => {
+              const original =
+                sourceDocument.contractPaymentPlan?.stages[index];
+              return (
+                stage.kind !== original?.kind ||
+                stage.percentage !== original?.percentage ||
+                stage.triggerCondition.trim() !==
+                  original?.triggerCondition.trim()
+              );
+            }))
+            ? proposedStages
+            : null;
+
         if (revisedStages && !planChoice) {
-          throw new BadRequestException('Choisissez le plan d’acomptes du nouveau devis.');
+          throw new BadRequestException(
+            'Choisissez le plan d’acomptes du nouveau devis.',
+          );
         }
+
         if (planChoice === 'CLIENT' && !revisedStages) {
-          throw new BadRequestException('Aucune proposition d’acomptes du client n’est disponible.');
+          throw new BadRequestException(
+            'Aucune proposition d’acomptes du client n’est disponible.',
+          );
         }
-        contractStages = planChoice === 'CLIENT' && revisedStages
-          ? buildContractStages(
-              sourceDocument.contractPaymentPlan.totalAmountInCents,
-              revisedStages.filter((stage) => stage.kind === 'DEPOSIT'),
-              revisedStages.find((stage) => stage.kind === 'BALANCE')?.triggerCondition,
-            )
-          : sourceDocument.contractPaymentPlan.stages.map((stage) => ({
-              sequence: stage.sequence,
-              kind: stage.kind,
-              percentage: stage.percentage,
-              amountInCents: stage.amountInCents,
-              triggerCondition: stage.triggerCondition,
-            }));
+
+        contractStages =
+          planChoice === 'CLIENT' && revisedStages
+            ? buildContractStages(
+                sourceDocument.contractPaymentPlan.totalAmountInCents,
+                revisedStages.filter((stage) => stage.kind === 'DEPOSIT'),
+                revisedStages.find((stage) => stage.kind === 'BALANCE')
+                  ?.triggerCondition,
+              )
+            : sourceDocument.contractPaymentPlan.stages.map((stage) => ({
+                sequence: stage.sequence,
+                kind: stage.kind,
+                percentage: stage.percentage,
+                amountInCents: stage.amountInCents,
+                triggerCondition: stage.triggerCondition,
+              }));
       }
 
       const document = await prisma.document.create({
@@ -1969,6 +2172,7 @@ export class DocumentService {
 
       if (sourceDocument.invoicePaymentMode?.paymentMode === 'INSTALMENTS') {
         const sourcePaymentMode = sourceDocument.invoicePaymentMode;
+
         if (
           !sourcePaymentMode.firstDueDate ||
           (sourcePaymentMode.numberOfInstalments !== 2 &&
@@ -1978,9 +2182,12 @@ export class DocumentService {
             'Les détails du paiement en plusieurs fois du devis sont incomplets.',
           );
         }
+
         await this.syncInvoiceInstalmentPlan(prisma, document, {
           numberOfInstalments: sourcePaymentMode.numberOfInstalments,
-          firstDueDate: sourcePaymentMode.firstDueDate.toISOString().slice(0, 10),
+          firstDueDate: sourcePaymentMode.firstDueDate
+            .toISOString()
+            .slice(0, 10),
         });
       }
 
@@ -1988,7 +2195,8 @@ export class DocumentService {
         await prisma.contractPaymentPlan.create({
           data: {
             estimateId: document.id,
-            totalAmountInCents: sourceDocument.contractPaymentPlan.totalAmountInCents,
+            totalAmountInCents:
+              sourceDocument.contractPaymentPlan.totalAmountInCents,
             stages: { create: contractStages },
           },
         });
@@ -2004,7 +2212,11 @@ export class DocumentService {
     const itemTypes = new Set(
       lineItems.map((lineItem) => lineItem.itemType ?? 'SERVICES'),
     );
-    if (itemTypes.has('GOODS') && itemTypes.has('SERVICES')) return 'MIXED';
+
+    if (itemTypes.has('GOODS') && itemTypes.has('SERVICES')) {
+      return 'MIXED';
+    }
+
     return itemTypes.has('GOODS') ? 'GOODS' : 'SERVICES';
   }
 
@@ -2022,6 +2234,7 @@ export class DocumentService {
       user.id,
       user.lastConnectedCompanyId,
     );
+
     if (!isCompanyUser) {
       throw new BadRequestException(
         'Entreprise active introuvable ou accès non autorisé.',
@@ -2049,7 +2262,8 @@ export class DocumentService {
       const companyId = await this.getActiveCompanyId(user);
       const issuedCount = await this.prismaService.document.count({
         where: {
-          id: { in: documentIds }, companyId,
+          id: { in: documentIds },
+          companyId,
           OR: [
             { documentNumber: { not: null } },
             { sentAt: { not: null } },
@@ -2058,7 +2272,13 @@ export class DocumentService {
           ],
         },
       });
-      if (issuedCount) throw new BadRequestException('Un document émis ne peut pas être supprimé.');
+
+      if (issuedCount) {
+        throw new BadRequestException(
+          'Un document émis ne peut pas être supprimé.',
+        );
+      }
+
       const protectedDocuments = await this.prismaService.document.count({
         where: {
           id: { in: documentIds },
@@ -2070,9 +2290,13 @@ export class DocumentService {
           ],
         },
       });
+
       if (protectedDocuments) {
-        throw new BadRequestException('Les documents contractuels et les versions de devis doivent être supprimés individuellement.');
+        throw new BadRequestException(
+          'Les documents contractuels et les versions de devis doivent être supprimés individuellement.',
+        );
       }
+
       const deleteResult = await this.prismaService.document.deleteMany({
         where: {
           id: { in: documentIds },
@@ -2100,6 +2324,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       console.error('Error deleting documents:', error);
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la suppression des documents.',
@@ -2113,7 +2338,10 @@ export class DocumentService {
       const deleteResult = await this.prismaService.$transaction(async (tx) => {
         const draft = await tx.document.findFirst({
           where: {
-            id: documentId, companyId, documentNumber: null, sentAt: null,
+            id: documentId,
+            companyId,
+            documentNumber: null,
+            sentAt: null,
             OR: [
               { type: 'ESTIMATE', estimateStatus: 'DRAFT' },
               { type: 'INVOICE', invoiceStatus: 'DRAFT' },
@@ -2121,21 +2349,36 @@ export class DocumentService {
           },
           include: { contractStageInvoice: true },
         });
-        if (!draft || (draft.contractStageInvoice && draft.sentAt)) return { count: 0 };
+
+        if (!draft || (draft.contractStageInvoice && draft.sentAt)) {
+          return { count: 0 };
+        }
+
         if (draft.contractStageInvoice) {
           await tx.contractPaymentStage.update({
             where: { id: draft.contractStageInvoice.id },
             data: { invoiceId: null },
           });
         }
-        const deleted = await tx.document.deleteMany({ where: {
-          id: documentId, companyId, documentNumber: null, sentAt: null,
-          OR: [
-            { type: 'ESTIMATE', estimateStatus: 'DRAFT' },
-            { type: 'INVOICE', invoiceStatus: 'DRAFT' },
-          ],
-        } });
-        if (deleted.count && draft.type === 'ESTIMATE' && draft.versionNumber > 1) {
+
+        const deleted = await tx.document.deleteMany({
+          where: {
+            id: documentId,
+            companyId,
+            documentNumber: null,
+            sentAt: null,
+            OR: [
+              { type: 'ESTIMATE', estimateStatus: 'DRAFT' },
+              { type: 'INVOICE', invoiceStatus: 'DRAFT' },
+            ],
+          },
+        });
+
+        if (
+          deleted.count &&
+          draft.type === 'ESTIMATE' &&
+          draft.versionNumber > 1
+        ) {
           const previous = await tx.document.findFirst({
             where: {
               companyId,
@@ -2146,11 +2389,15 @@ export class DocumentService {
             orderBy: { versionNumber: 'desc' },
             select: { id: true },
           });
-          if (previous) await tx.document.update({
-            where: { id: previous.id },
-            data: { isLastVersion: true },
-          });
+
+          if (previous) {
+            await tx.document.update({
+              where: { id: previous.id },
+              data: { isLastVersion: true },
+            });
+          }
         }
+
         return deleted;
       });
 
@@ -2168,6 +2415,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la suppression du brouillon.',
       );
@@ -2181,6 +2429,7 @@ export class DocumentService {
   ) {
     let deliveryClaimed = false;
     let mailAttempted = false;
+
     try {
       const document = await this.getDocumentById(documentId, user, true);
 
@@ -2191,79 +2440,103 @@ export class DocumentService {
       }
 
       const canSend = await this.isCompanyUser(user.id, document.companyId);
+
       if (!canSend) {
         throw new BadRequestException(
           "Vous n'avez pas la permission d'envoyer ce document.",
         );
       }
 
-      const isDraft = document.type === 'INVOICE'
-        ? document.invoiceStatus === 'DRAFT'
-        : document.estimateStatus === 'DRAFT';
+      const isDraft =
+        document.type === 'INVOICE'
+          ? document.invoiceStatus === 'DRAFT'
+          : document.estimateStatus === 'DRAFT';
+
       if (!isDraft && document.deliveryState !== 'FAILED') {
-        throw new ConflictException('Ce document a déjà été émis ou son envoi doit être vérifié.');
+        throw new ConflictException(
+          'Ce document a déjà été émis ou son envoi doit être vérifié.',
+        );
       }
 
       await this.assertCompanyCanSendDocuments(document.companyId);
 
       const isInvoice = document.type === 'INVOICE';
       const contractStage = document.contractStageInvoice;
+
       if (contractStage?.plan.cancelledAt || contractStage?.cancelledAt) {
-        throw new BadRequestException('Ce contrat est annulé. Aucune nouvelle facture de jalon ne peut être émise.');
+        throw new BadRequestException(
+          'Ce contrat est annulé. Aucune nouvelle facture de jalon ne peut être émise.',
+        );
       }
-      if (contractStage?.kind === 'BALANCE' && contractStage.plan.stages.some((stage) =>
-        stage.kind === 'DEPOSIT' && (!stage.invoice || !['PAID', 'PAID_MANUALLY'].includes(stage.invoice.invoiceStatus))
-      )) {
-        throw new BadRequestException('Les factures d’acompte doivent être encaissées avant l’émission de la facture finale.');
+
+      if (
+        contractStage?.kind === 'BALANCE' &&
+        contractStage.plan.stages.some(
+          (stage) =>
+            stage.kind === 'DEPOSIT' &&
+            (!stage.invoice ||
+              !['PAID', 'PAID_MANUALLY'].includes(stage.invoice.invoiceStatus)),
+        )
+      ) {
+        throw new BadRequestException(
+          'Les factures d’acompte doivent être encaissées avant l’émission de la facture finale.',
+        );
       }
+
       const company = await this.getInvoiceCompany(document.companyId);
-      const paymentDetails = isInvoice && !contractStage
-        ? await this.getPaymentModeDetails(document.id)
-        : null;
+      const paymentDetails =
+        isInvoice && !contractStage
+          ? await this.getPaymentModeDetails(document.id)
+          : null;
       const issued = await this.issueDocument(document);
       deliveryClaimed = true;
       const numberedDocument = { ...document, ...issued };
 
       const negociation = !isInvoice
-        ? await this.prismaService.estimateNegociation.findFirst({
+        ? ((await this.prismaService.estimateNegociation.findFirst({
             where: { documentId: document.id, status: 'PENDING' },
-          }) ?? await this.prismaService.estimateNegociation.create({
+          })) ??
+          (await this.prismaService.estimateNegociation.create({
             data: {
               documentId: document.id,
               message: '',
               proposedTotalPrice: document.totalPrice,
               negociationToken: randomBytes(16).toString('hex'),
             },
-          })
+          })))
         : null;
       const documentUrl = negociation
         ? `${process.env.FRONTEND_URL}/negociations?token=${negociation.negociationToken}`
         : null;
 
-      const existingPaymentAccess = isInvoice && !contractStage
-        ? await this.prismaService.invoicePublicAccess.findUnique({
-            where: { invoiceId: document.id },
-            select: {
-              accessToken: true,
-              expiresAt: true,
-              invoicePaymentLink: { select: { linkStatus: true } },
-            },
-          })
-        : null;
-      const reusablePaymentLink = existingPaymentAccess &&
+      const existingPaymentAccess =
+        isInvoice && !contractStage
+          ? await this.prismaService.invoicePublicAccess.findUnique({
+              where: { invoiceId: document.id },
+              select: {
+                accessToken: true,
+                expiresAt: true,
+                invoicePaymentLink: { select: { linkStatus: true } },
+              },
+            })
+          : null;
+      const reusablePaymentLink =
+        existingPaymentAccess &&
         existingPaymentAccess.expiresAt > new Date() &&
         existingPaymentAccess.invoicePaymentLink.linkStatus === 'VALID'
-        ? `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/payment?token=${existingPaymentAccess.accessToken}`
-        : null;
-      const paymentLink = isInvoice && !contractStage
-        ? reusablePaymentLink ?? await this.createInvoicePaymentLink(
-            paymentDetails!.paymentMode,
-            numberedDocument,
-            company!,
-            user,
-            paymentDetails!.instalmentsDetails,
-          )
-        : undefined;
+          ? `${process.env.FRONTEND_URL ?? 'http://localhost:3000'}/payment?token=${existingPaymentAccess.accessToken}`
+          : null;
+      const paymentLink =
+        isInvoice && !contractStage
+          ? (reusablePaymentLink ??
+            (await this.createInvoicePaymentLink(
+              paymentDetails!.paymentMode,
+              numberedDocument,
+              company!,
+              user,
+              paymentDetails!.instalmentsDetails,
+            )))
+          : undefined;
 
       const documentPdf = await this.pdfService.generate({
         ...numberedDocument,
@@ -2273,9 +2546,15 @@ export class DocumentService {
       if (isInvoice) {
         await this.facturXService.archive(document.id, user);
       }
+
       await this.storeDocumentPdf(document.id, document.companyId, documentPdf);
+
       if (isInvoice) {
-        await this.markInvoiceAsDelivered(document.id, document.totalPrice, issued.sentAt!);
+        await this.markInvoiceAsDelivered(
+          document.id,
+          document.totalPrice,
+          issued.sentAt!,
+        );
       }
 
       const mailContent = contractStage
@@ -2290,23 +2569,23 @@ export class DocumentService {
             companyEmail: company.email,
           })
         : isInvoice
-        ? this.mailService.createInvoiceMail({
-            clientName: document.clientName,
-            documentNumber: numberedDocument.documentNumber,
-            totalPrice: document.totalPrice,
-            paymentDueAt: document.paymentDueAt,
-            companyName: company.name,
-            companyEmail: company.email,
-            paymentLink: paymentLink!,
-          })
-        : this.mailService.createEstimateMail({
-            clientName: document.clientName,
-            documentNumber: numberedDocument.documentNumber,
-            totalPrice: document.totalPrice,
-            paymentDueAt: document.paymentDueAt,
-            senderName: `${user.firstname} ${user.lastname}`,
-            documentUrl: documentUrl!,
-          });
+          ? this.mailService.createInvoiceMail({
+              clientName: document.clientName,
+              documentNumber: numberedDocument.documentNumber,
+              totalPrice: document.totalPrice,
+              paymentDueAt: document.paymentDueAt,
+              companyName: company.name,
+              companyEmail: company.email,
+              paymentLink: paymentLink!,
+            })
+          : this.mailService.createEstimateMail({
+              clientName: document.clientName,
+              documentNumber: numberedDocument.documentNumber,
+              totalPrice: document.totalPrice,
+              paymentDueAt: document.paymentDueAt,
+              senderName: `${user.firstname} ${user.lastname}`,
+              documentUrl: documentUrl!,
+            });
 
       mailAttempted = true;
       await this.mailService.sendMail({
@@ -2377,14 +2656,19 @@ export class DocumentService {
           where: { id: documentId, deliveryState: 'IN_PROGRESS' },
           data: { deliveryState: mailAttempted ? 'UNCERTAIN' : 'FAILED' },
         });
+
         if (mailAttempted) {
           console.error('Résultat de l’envoi du document incertain:', error);
-          throw new ConflictException('L’envoi doit être vérifié avant toute nouvelle tentative.');
+          throw new ConflictException(
+            'L’envoi doit être vérifié avant toute nouvelle tentative.',
+          );
         }
       }
+
       if (error instanceof HttpException) {
         throw error;
       }
+
       console.error('Error sending document to client:', error);
       throw new InternalServerErrorException(
         "Une erreur est survenue lors de l'envoi du document au client.",
@@ -2400,22 +2684,46 @@ export class DocumentService {
     versionGroupId: string | null;
   }): Promise<{ documentNumber: string; sentAt: Date }> {
     return this.prismaService.$transaction(async (tx) => {
-      const current = await tx.document.findUniqueOrThrow({ where: { id: document.id } });
-      if (current.deliveryState === 'FAILED' && current.documentNumber && current.sentAt) {
+      const current = await tx.document.findUniqueOrThrow({
+        where: { id: document.id },
+      });
+
+      if (
+        current.deliveryState === 'FAILED' &&
+        current.documentNumber &&
+        current.sentAt
+      ) {
         const claimed = await tx.document.updateMany({
           where: { id: current.id, deliveryState: 'FAILED' },
           data: { deliveryState: 'IN_PROGRESS' },
         });
-        if (claimed.count !== 1) throw new ConflictException('Un envoi est déjà en cours.');
-        return { documentNumber: current.documentNumber, sentAt: current.sentAt };
+
+        if (claimed.count !== 1) {
+          throw new ConflictException('Un envoi est déjà en cours.');
+        }
+
+        return {
+          documentNumber: current.documentNumber,
+          sentAt: current.sentAt,
+        };
       }
-      if (current.documentNumber || current.sentAt || current.deliveryState !== 'NOT_STARTED' ||
-        (current.type === 'INVOICE' ? current.invoiceStatus !== 'DRAFT' : current.estimateStatus !== 'DRAFT')) {
-        throw new ConflictException('Ce document a déjà été émis ou son envoi doit être vérifié.');
+
+      if (
+        current.documentNumber ||
+        current.sentAt ||
+        current.deliveryState !== 'NOT_STARTED' ||
+        (current.type === 'INVOICE'
+          ? current.invoiceStatus !== 'DRAFT'
+          : current.estimateStatus !== 'DRAFT')
+      ) {
+        throw new ConflictException(
+          'Ce document a déjà été émis ou son envoi doit être vérifié.',
+        );
       }
 
       const year = new Date().getFullYear();
       let documentNumber: string | undefined;
+
       if (current.type === 'ESTIMATE' && current.versionNumber > 1) {
         const previous = await tx.document.findFirst({
           where: {
@@ -2429,11 +2737,27 @@ export class DocumentService {
           select: { documentNumber: true },
         });
         documentNumber = previous?.documentNumber ?? undefined;
-        if (!documentNumber) throw new ConflictException('La référence du devis précédent est introuvable.');
+
+        if (!documentNumber) {
+          throw new ConflictException(
+            'La référence du devis précédent est introuvable.',
+          );
+        }
       } else {
         const counter = await tx.documentNumberCounter.upsert({
-          where: { companyId_type_year: { companyId: current.companyId, type: current.type, year } },
-          create: { companyId: current.companyId, type: current.type, year, lastNumber: 1 },
+          where: {
+            companyId_type_year: {
+              companyId: current.companyId,
+              type: current.type,
+              year,
+            },
+          },
+          create: {
+            companyId: current.companyId,
+            type: current.type,
+            year,
+            lastNumber: 1,
+          },
           update: { lastNumber: { increment: 1 } },
           select: { lastNumber: true },
         });
@@ -2441,25 +2765,37 @@ export class DocumentService {
       }
 
       const sentAt = new Date();
+
       if (current.versionNumber === 1 && sentAt.getFullYear() !== year) {
-        throw new ConflictException('Le changement d’année nécessite une nouvelle tentative d’émission.');
+        throw new ConflictException(
+          'Le changement d’année nécessite une nouvelle tentative d’émission.',
+        );
       }
+
       const claimed = await tx.document.updateMany({
         where: {
           id: current.id,
           documentNumber: null,
           sentAt: null,
           deliveryState: 'NOT_STARTED',
-          ...(current.type === 'INVOICE' ? { invoiceStatus: 'DRAFT' } : { estimateStatus: 'DRAFT' }),
+          ...(current.type === 'INVOICE'
+            ? { invoiceStatus: 'DRAFT' }
+            : { estimateStatus: 'DRAFT' }),
         },
         data: {
           documentNumber,
           sentAt,
           deliveryState: 'IN_PROGRESS',
-          ...(current.type === 'INVOICE' ? { invoiceStatus: 'PENDING' } : { estimateStatus: 'SENT' }),
+          ...(current.type === 'INVOICE'
+            ? { invoiceStatus: 'PENDING' }
+            : { estimateStatus: 'SENT' }),
         },
       });
-      if (claimed.count !== 1) throw new ConflictException('Un envoi est déjà en cours.');
+
+      if (claimed.count !== 1) {
+        throw new ConflictException('Un envoi est déjà en cours.');
+      }
+
       return { documentNumber, sentAt };
     });
   }
@@ -2467,8 +2803,11 @@ export class DocumentService {
   async retryInvoicePayment(documentId: string, user: User) {
     try {
       const document = await this.getDocumentById(documentId, user, true);
+
       if (document?.contractStageInvoice) {
-        throw new BadRequestException('Relancez le prélèvement du jalon depuis le devis contractuel.');
+        throw new BadRequestException(
+          'Relancez le prélèvement du jalon depuis le devis contractuel.',
+        );
       }
 
       if (
@@ -2484,6 +2823,7 @@ export class DocumentService {
         user.id,
         document.companyId,
       );
+
       if (!canRetryPayment) {
         throw new BadRequestException(
           "Vous n'avez pas la permission de relancer ce paiement.",
@@ -2540,6 +2880,7 @@ export class DocumentService {
       if (error instanceof HttpException) {
         throw error;
       }
+
       console.error('Error retrying invoice payment:', error);
       throw new InternalServerErrorException(
         'Une erreur est survenue lors de la relance du paiement.',
@@ -2549,6 +2890,7 @@ export class DocumentService {
 
   async resendInvoicePaymentLink(documentId: string, user: User) {
     const document = await this.getDocumentById(documentId, user, true);
+
     if (
       document.type !== 'INVOICE' ||
       !document.sentAt ||
@@ -2559,12 +2901,15 @@ export class DocumentService {
         'Seule une facture en attente ou échue à paiement unique peut recevoir ce lien.',
       );
     }
+
     if (!(await this.isCompanyUser(user.id, document.companyId))) {
       throw new BadRequestException(
         "Vous n'avez pas la permission de renvoyer ce lien.",
       );
     }
+
     const { paymentMode } = await this.getPaymentModeDetails(documentId);
+
     if (paymentMode !== 'ONE_TIME') {
       throw new BadRequestException(
         'Utilisez le suivi des échéances pour cette facture.',
@@ -2575,15 +2920,16 @@ export class DocumentService {
       documentId,
       { renewPublicAccess: true },
     );
+
     if (!refreshed.url) {
       throw new BadRequestException(
         refreshed.message ?? 'Le lien de paiement ne peut pas être renouvelé.',
       );
     }
+
     const company = await this.getInvoiceCompany(document.companyId);
     const frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') ??
-      'http://localhost:3000';
+      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
     const paymentLink = `${frontendUrl}/payment?token=${refreshed.accessToken}`;
     const mailContent = this.mailService.createInvoicePaymentLinkResendMail({
       clientName: document.clientName,
@@ -2614,17 +2960,20 @@ export class DocumentService {
 
   async resendInstalmentMandateAuthorisation(documentId: string, user: User) {
     const document = await this.getDocumentById(documentId, user, true);
+
     if (document.type !== 'INVOICE') {
       throw new BadRequestException('Cette action est réservée aux factures.');
     }
 
     const { paymentMode, instalmentsDetails } =
       await this.getPaymentModeDetails(documentId);
+
     if (paymentMode !== 'INSTALMENTS') {
       throw new BadRequestException(
         'Cette facture ne comporte pas de paiement en plusieurs fois.',
       );
     }
+
     if (
       !(await this.gocardlessInstalmentRetryService.requiresMandateReauthorisation(
         documentId,
@@ -2678,10 +3027,12 @@ export class DocumentService {
     }
 
     let instalmentsDetails: CreatePaymentLinkInput['instalments_details'];
+
     if (paymentMode.paymentMode === 'INSTALMENTS') {
       if (
         !paymentMode.paymentModeFrequency ||
-        (paymentMode.numberOfInstalments !== 2 && paymentMode.numberOfInstalments !== 3) ||
+        (paymentMode.numberOfInstalments !== 2 &&
+          paymentMode.numberOfInstalments !== 3) ||
         !paymentMode.firstDueDate ||
         !paymentMode.amountPerInstalmentInCents
       ) {
@@ -2739,10 +3090,12 @@ export class DocumentService {
         'instalments',
       );
     }
+
     const paymentAccessToken = randomBytes(32).toString('hex');
     const paymentProvider = this.configService.get<'BRIDGE' | 'GOCARDLESS'>(
       'PAYMENT_PROVIDER',
     );
+
     if (!paymentProvider) {
       throw new InternalServerErrorException(
         "Le fournisseur de paiement n'est pas configuré.",
@@ -2907,9 +3260,7 @@ export class DocumentService {
     });
 
     if (!company) {
-      throw new BadRequestException(
-        'Entreprise introuvable pour ce document.',
-      );
+      throw new BadRequestException('Entreprise introuvable pour ce document.');
     }
 
     return company;
@@ -2930,11 +3281,13 @@ export class DocumentService {
         'L’envoi est impossible : créez et reliez d’abord le compte GoCardless de cette entreprise.',
       );
     }
+
     if (company.companyPaymentAccount.verificationStatus !== 'VERIFIED') {
       throw new BadRequestException(
         'L’envoi est impossible : le compte GoCardless de cette entreprise doit être vérifié.',
       );
     }
+
     if (company.electronicInvoicingConnection?.status !== 'ACTIVE') {
       throw new BadRequestException(
         'L’envoi est impossible : créez, reliez et vérifiez d’abord le compte SuperPDP de cette entreprise.',
@@ -2958,7 +3311,11 @@ export class DocumentService {
     };
   }
 
-  private async markInvoiceAsDelivered(documentId: string, totalPrice: number, issuedAt?: Date) {
+  private async markInvoiceAsDelivered(
+    documentId: string,
+    totalPrice: number,
+    issuedAt?: Date,
+  ) {
     await this.prismaService.$transaction(async (prisma) => {
       const paymentMode = await prisma.invoicePaymentMode.findUnique({
         where: { invoiceId: documentId },
@@ -2969,7 +3326,11 @@ export class DocumentService {
           where: { invoiceId: documentId },
           select: { id: true },
         });
-        if (existingPlan) return;
+
+        if (existingPlan) {
+          return;
+        }
+
         const firstDueDate = paymentMode.firstDueDate;
         const numberOfInstalments = paymentMode.numberOfInstalments;
         const frequency = paymentMode.paymentModeFrequency;
@@ -3078,7 +3439,9 @@ export class DocumentService {
       }
 
       if (document.contractStageInvoice?.payment) {
-        throw new BadRequestException('Un prélèvement GoCardless est déjà associé à cette facture. Vérifiez-le avant un règlement manuel.');
+        throw new BadRequestException(
+          'Un prélèvement GoCardless est déjà associé à cette facture. Vérifiez-le avant un règlement manuel.',
+        );
       }
 
       const canBeMarkedAsPaid = document.invoiceStatus === 'PENDING';

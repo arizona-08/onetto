@@ -47,21 +47,34 @@ export class FacturXService {
         },
       },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
-    if (!document.documentNumber)
+    }
+
+    if (!document.documentNumber) {
       throw new BadRequestException('La facture doit avoir un numéro.');
-    if (document.contractStageInvoice && !document.sentAt)
-      throw new BadRequestException('La facture de jalon doit être émise avant la génération du Factur-X.');
+    }
+
+    if (document.contractStageInvoice && !document.sentAt) {
+      throw new BadRequestException(
+        'La facture de jalon doit être émise avant la génération du Factur-X.',
+      );
+    }
+
     if (document.facturXArchiveKey) {
       return this.storage.getArchivedFacturX(
         document.facturXArchiveKey,
         document.facturXContentSha256,
       );
     }
+
     // Compatibility during the one-off migration: an old archive remains
     // readable until the S3 copy has been verified and its DB content cleared.
-    if (document.facturXContent) return Buffer.from(document.facturXContent);
+    if (document.facturXContent) {
+      return Buffer.from(document.facturXContent);
+    }
+
     const enInvoice = this.toEn16931(document);
     const pdf = await this.pdf.generate({
       ...document,
@@ -83,6 +96,7 @@ export class FacturXService {
       `facture-${document.documentNumber}.pdf`,
     );
     let response: Response;
+
     try {
       response = await fetch(
         'https://api.superpdp.tech/v1.beta/invoices/convert?from=en16931&to=factur-x',
@@ -93,15 +107,18 @@ export class FacturXService {
         'Le convertisseur Factur-X SuperPDP est indisponible.',
       );
     }
+
     if (!response.ok) {
       const details = (await response.text()).slice(0, 1500);
       throw this.facturXRejection(document.id, response.status, details);
     }
+
     return Buffer.from(await response.arrayBuffer());
   }
 
   async archive(documentId: string, user: User): Promise<Buffer> {
     const document = await this.findInvoice(documentId, user);
+
     if (document.facturXArchiveKey) {
       return this.storage.getArchivedFacturX(
         document.facturXArchiveKey,
@@ -135,19 +152,37 @@ export class FacturXService {
         },
       },
       include: {
-        company: true, services: true,
+        company: true,
+        services: true,
         contractStageInvoice: {
-          include: { plan: { include: { estimate: { include: { services: true } }, stages: { include: { invoice: true } } } } },
+          include: {
+            plan: {
+              include: {
+                estimate: { include: { services: true } },
+                stages: { include: { invoice: true } },
+              },
+            },
+          },
         },
       },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
-    if (!document.documentNumber)
+    }
+
+    if (!document.documentNumber) {
       throw new BadRequestException('La facture doit avoir un numéro.');
-    if (document.contractStageInvoice && !document.sentAt)
-      throw new BadRequestException('La facture de jalon doit être émise avant la génération du Factur-X.');
+    }
+
+    if (document.contractStageInvoice && !document.sentAt) {
+      throw new BadRequestException(
+        'La facture de jalon doit être émise avant la génération du Factur-X.',
+      );
+    }
+
     let response: Response;
+
     try {
       response = await fetch(
         'https://api.superpdp.tech/v1.beta/invoices/convert?from=en16931&to=ubl',
@@ -165,6 +200,7 @@ export class FacturXService {
         'Le convertisseur UBL Peppol SuperPDP est indisponible.',
       );
     }
+
     if (!response.ok) {
       const details = (await response.text()).slice(0, 1500);
       console.error('[SuperPDP] UBL Peppol conversion rejected', {
@@ -176,12 +212,15 @@ export class FacturXService {
         'Impossible de préparer la facture électronique. Vérifiez les données de facturation et du point de réception du client.',
       );
     }
+
     const ubl = Buffer.from(await response.arrayBuffer());
+
     if (!ubl.length) {
       throw new BadGatewayException(
         `SuperPDP a retourné un UBL vide pour la facture ${document.documentNumber}.`,
       );
     }
+
     return ubl;
   }
 
@@ -207,18 +246,35 @@ export class FacturXService {
         },
       },
       include: {
-        company: { include: { logo: true } }, services: true,
+        company: { include: { logo: true } },
+        services: true,
         contractStageInvoice: {
-          include: { plan: { include: { estimate: { include: { services: true } }, stages: { include: { invoice: true } } } } },
+          include: {
+            plan: {
+              include: {
+                estimate: { include: { services: true } },
+                stages: { include: { invoice: true } },
+              },
+            },
+          },
         },
       },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
-    if (!document.documentNumber)
+    }
+
+    if (!document.documentNumber) {
       throw new BadRequestException('La facture doit avoir un numéro.');
-    if (document.contractStageInvoice && !document.sentAt)
-      throw new BadRequestException('La facture de jalon doit être émise avant la génération du Factur-X.');
+    }
+
+    if (document.contractStageInvoice && !document.sentAt) {
+      throw new BadRequestException(
+        'La facture de jalon doit être émise avant la génération du Factur-X.',
+      );
+    }
+
     const enInvoice = this.toEn16931(document);
     const pdf = await this.pdf.generate({
       ...document,
@@ -240,6 +296,7 @@ export class FacturXService {
       `facture-${document.documentNumber}.pdf`,
     );
     let response: Response;
+
     try {
       response = await fetch(
         'https://api.superpdp.tech/v1.beta/invoices/convert?from=en16931&to=factur-x',
@@ -250,6 +307,7 @@ export class FacturXService {
         'Le convertisseur Factur-X SuperPDP est indisponible.',
       );
     }
+
     if (!response.ok) {
       throw this.facturXRejection(
         document.id,
@@ -257,6 +315,7 @@ export class FacturXService {
         (await response.text()).slice(0, 1500),
       );
     }
+
     const file = Buffer.from(await response.arrayBuffer());
     await this.persistArchive(document.id, document.companyId, file);
     return file;
@@ -283,8 +342,11 @@ export class FacturXService {
         facturXContent: true,
       },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
+    }
+
     return document;
   }
 
@@ -338,15 +400,33 @@ export class FacturXService {
     const isFinal = stage?.kind === 'BALANCE';
     const estimate = stage?.plan?.estimate;
     const priorInvoices = isFinal
-      ? stage.plan.stages.filter((item: any) => item.kind === 'DEPOSIT').map((item: any) => item.invoice)
+      ? stage.plan.stages
+          .filter((item: any) => item.kind === 'DEPOSIT')
+          .map((item: any) => item.invoice)
       : [];
-    if (isFinal && (
-      priorInvoices.some((invoice: any) => !invoice || !['PAID', 'PAID_MANUALLY'].includes(invoice.invoiceStatus)) ||
-      priorInvoices.reduce((sum: number, invoice: any) => sum + Math.round(invoice.totalPrice * 100), 0) + Math.round(document.totalPrice * 100) !== stage.plan.totalAmountInCents
-    )) {
-      throw new BadRequestException('La facture finale exige des acomptes encaissés et un solde exact.');
+
+    if (
+      isFinal &&
+      (priorInvoices.some(
+        (invoice: any) =>
+          !invoice ||
+          !['PAID', 'PAID_MANUALLY'].includes(invoice.invoiceStatus),
+      ) ||
+        priorInvoices.reduce(
+          (sum: number, invoice: any) =>
+            sum + Math.round(invoice.totalPrice * 100),
+          0,
+        ) +
+          Math.round(document.totalPrice * 100) !==
+          stage.plan.totalAmountInCents)
+    ) {
+      throw new BadRequestException(
+        'La facture finale exige des acomptes encaissés et un solde exact.',
+      );
     }
+
     const amountDue = document.totalPrice;
+
     if (isFinal) {
       document = {
         ...document,
@@ -355,6 +435,7 @@ export class FacturXService {
         totalPriceExcludingTax: estimate.totalPriceExcludingTax,
       };
     }
+
     const money = (value: number) => Number(value).toFixed(2);
     // `#` is useful in the Onetto display number but is forbidden by the
     // French Factur-X identifier rules used by SuperPDP.
@@ -411,12 +492,20 @@ export class FacturXService {
         : document.company.electronicAddressScheme === 'SIRET'
           ? '0009'
           : document.company.electronicAddressScheme;
-    const sellerElectronicAddress = document.company.electronicAddressScheme === 'PEPPOL'
-      ? document.company.electronicAddress?.match(/^(\d{4}):(.+)$/u)
-      : null;
-    if (document.company.electronicAddressScheme === 'PEPPOL' && !sellerElectronicAddress) {
-      throw new BadRequestException('L’adresse Peppol du vendeur doit contenir le schéma et l’identifiant, par exemple 0225:123456789.');
+    const sellerElectronicAddress =
+      document.company.electronicAddressScheme === 'PEPPOL'
+        ? document.company.electronicAddress?.match(/^(\d{4}):(.+)$/u)
+        : null;
+
+    if (
+      document.company.electronicAddressScheme === 'PEPPOL' &&
+      !sellerElectronicAddress
+    ) {
+      throw new BadRequestException(
+        'L’adresse Peppol du vendeur doit contenir le schéma et l’identifiant, par exemple 0225:123456789.',
+      );
     }
+
     // `0225` is the Peppol participant scheme used to discover a receiving
     // endpoint. The buyer electronic address (BT-49) is the delivery address:
     // it must therefore keep the selected Peppol endpoint. The SIREN is a
@@ -471,14 +560,22 @@ export class FacturXService {
           profile === 'peppol'
             ? 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0'
             : isFinal
-              ? document.operationNature === 'GOODS' ? 'B4' : document.operationNature === 'MIXED' ? 'M4' : 'S4'
+              ? document.operationNature === 'GOODS'
+                ? 'B4'
+                : document.operationNature === 'MIXED'
+                  ? 'M4'
+                  : 'S4'
               : this.getBusinessProcessType(document.operationNature),
       },
       seller: {
         name: document.company.name,
         electronic_address: {
-          value: sellerElectronicAddress ? sellerElectronicAddress[2] : document.company.electronicAddress,
-          scheme: sellerElectronicAddress ? sellerElectronicAddress[1] : electronicScheme,
+          value: sellerElectronicAddress
+            ? sellerElectronicAddress[2]
+            : document.company.electronicAddress,
+          scheme: sellerElectronicAddress
+            ? sellerElectronicAddress[1]
+            : electronicScheme,
         },
         postal_address: address(document.company),
         legal_registration_identifier: {
@@ -525,7 +622,9 @@ export class FacturXService {
         total_without_vat: money(document.totalPriceExcludingTax),
         total_with_vat: money(document.totalPrice),
         amount_due_for_payment: money(amountDue),
-        ...(isFinal ? { paid_amount: money(document.totalPrice - amountDue) } : {}),
+        ...(isFinal
+          ? { paid_amount: money(document.totalPrice - amountDue) }
+          : {}),
         total_vat_amount: {
           value: money(totalVat),
           currency_code: document.currencyCode ?? 'EUR',
@@ -538,14 +637,29 @@ export class FacturXService {
         vat_category_tax_amount: money(item.tax),
       })),
       lines,
-      ...(stage ? { sales_order_reference: String(estimate.documentNumber ?? '').replace(/[^A-Za-z0-9+\-./]/gu, '') } : {}),
-      ...(isFinal ? {
-        preceding_invoice_references: priorInvoices.map((invoice: any) => ({
-          reference: String(invoice.documentNumber ?? '').replace(/[^A-Za-z0-9+\-./]/gu, ''),
-          issue_date: (invoice.sentAt ?? invoice.createdAt).toISOString().slice(0, 10),
-          ...(profile === 'peppol' ? { preceding_invoice_type_code: 386 } : {}),
-        })),
-      } : {}),
+      ...(stage
+        ? {
+            sales_order_reference: String(
+              estimate.documentNumber ?? '',
+            ).replace(/[^A-Za-z0-9+\-./]/gu, ''),
+          }
+        : {}),
+      ...(isFinal
+        ? {
+            preceding_invoice_references: priorInvoices.map((invoice: any) => ({
+              reference: String(invoice.documentNumber ?? '').replace(
+                /[^A-Za-z0-9+\-./]/gu,
+                '',
+              ),
+              issue_date: (invoice.sentAt ?? invoice.createdAt)
+                .toISOString()
+                .slice(0, 10),
+              ...(profile === 'peppol'
+                ? { preceding_invoice_type_code: 386 }
+                : {}),
+            })),
+          }
+        : {}),
       notes:
         profile === 'peppol'
           ? [
@@ -572,9 +686,17 @@ export class FacturXService {
     };
   }
 
-  private getBusinessProcessType(operationNature: string | null): 'B1' | 'S1' | 'M1' {
-    if (operationNature === 'GOODS') return 'B1';
-    if (operationNature === 'MIXED') return 'M1';
+  private getBusinessProcessType(
+    operationNature: string | null,
+  ): 'B1' | 'S1' | 'M1' {
+    if (operationNature === 'GOODS') {
+      return 'B1';
+    }
+
+    if (operationNature === 'MIXED') {
+      return 'M1';
+    }
+
     return 'S1';
   }
 }

@@ -173,16 +173,19 @@ export class AdminService {
     const hasValidDiscount = isFree
       ? input.discountPercent === 0
       : permittedDiscounts.includes(input.discountPercent);
+
     if (
       !Object.values(SubscriptionPlan).includes(input.subscriptionPlan) ||
       !hasValidDiscount
     ) {
       throw new BadRequestException('Offre ou remise non autorisée.');
     }
+
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true },
     });
+
     if (existingUser) {
       throw new ConflictException(
         'Cette adresse appartient déjà à un compte. L’invitation est réservée aux nouveaux utilisateurs.',
@@ -320,9 +323,11 @@ export class AdminService {
         _count: { select: { ownedCompanies: true, companies: true } },
       },
     });
+
     if (!user) {
       throw new NotFoundException('Utilisateur introuvable.');
     }
+
     await this.assertCanManageUser(adminUserId, userId, user.appUserRole);
 
     if (
@@ -333,6 +338,7 @@ export class AdminService {
         'Un propriétaire possédant une entreprise ne peut pas devenir employé.',
       );
     }
+
     if (
       data.accountType === AccountType.BUSINESS_OWNER &&
       user._count.companies
@@ -376,6 +382,7 @@ export class AdminService {
       ) {
         throw new ConflictException('Cette adresse e-mail est déjà utilisée.');
       }
+
       throw error;
     }
   }
@@ -390,22 +397,26 @@ export class AdminService {
       if (!user) {
         throw new NotFoundException('Utilisateur introuvable.');
       }
+
       if (user.appUserRole === AppUserRole.SUPERADMIN) {
         throw new ForbiddenException(
           'Un super administrateur ne peut pas être banni.',
         );
       }
+
       if (user.appUserRole === AppUserRole.ADMIN) {
         const actor = await transaction.user.findUnique({
           where: { id: adminUserId },
           select: { appUserRole: true },
         });
+
         if (actor?.appUserRole !== AppUserRole.SUPERADMIN) {
           throw new ForbiddenException(
             'Seul un super administrateur peut modifier un autre administrateur.',
           );
         }
       }
+
       if (Boolean(user.bannedAt) === ban) {
         return user;
       }
@@ -591,9 +602,11 @@ export class AdminService {
       this.prisma.companyUser.count({ where: collaboratorWhere }),
       this.prisma.document.count({ where: documentWhere }),
     ]);
+
     if (!company) {
       throw new NotFoundException('Entreprise introuvable.');
     }
+
     return {
       ...company,
       companyUsers: this.paginate(
@@ -630,7 +643,11 @@ export class AdminService {
       where: { id: companyId },
       select: { id: true, closedAt: true, closedByAccountClosureAt: true },
     });
-    if (!company) throw new NotFoundException('Entreprise introuvable.');
+
+    if (!company) {
+      throw new NotFoundException('Entreprise introuvable.');
+    }
+
     if (
       data.status === CompanyStatus.ACTIVE &&
       company.closedByAccountClosureAt
@@ -639,6 +656,7 @@ export class AdminService {
         'Cette entreprise a été fermée avec le compte propriétaire.',
       );
     }
+
     const updated = await this.prisma.company.update({
       where: { id: companyId },
       data: {
@@ -676,10 +694,15 @@ export class AdminService {
         select: { id: true, accountType: true, closedAt: true },
       }),
     ]);
-    if (!company || company.status !== CompanyStatus.ACTIVE)
+
+    if (!company || company.status !== CompanyStatus.ACTIVE) {
       throw new NotFoundException('Entreprise active introuvable.');
-    if (!user || user.closedAt)
+    }
+
+    if (!user || user.closedAt) {
       throw new NotFoundException('Utilisateur actif introuvable.');
+    }
+
     if (
       company.ownerId === userId ||
       user.accountType !== AccountType.EMPLOYEE
@@ -688,6 +711,7 @@ export class AdminService {
         'Seuls les comptes employés peuvent être ajoutés comme collaborateurs.',
       );
     }
+
     const collaborator = await this.prisma.companyUser.create({
       data: { companyId, userId, role },
     });
@@ -711,12 +735,17 @@ export class AdminService {
       where: { id: collaboratorId },
       select: { company: { select: { status: true } } },
     });
-    if (!existing) throw new NotFoundException('Collaborateur introuvable.');
+
+    if (!existing) {
+      throw new NotFoundException('Collaborateur introuvable.');
+    }
+
     if (existing.company.status !== CompanyStatus.ACTIVE) {
       throw new BadRequestException(
         'Les collaborateurs d’une entreprise fermée sont conservés pour l’historique.',
       );
     }
+
     const collaborator = await this.prisma.companyUser.update({
       where: { id: collaboratorId },
       data: { role, ...(isHidden !== undefined ? { isHidden } : {}) },
@@ -736,12 +765,17 @@ export class AdminService {
       where: { id: collaboratorId },
       select: { company: { select: { status: true } } },
     });
-    if (!existing) throw new NotFoundException('Collaborateur introuvable.');
+
+    if (!existing) {
+      throw new NotFoundException('Collaborateur introuvable.');
+    }
+
     if (existing.company.status !== CompanyStatus.ACTIVE) {
       throw new BadRequestException(
         'Les collaborateurs d’une entreprise fermée sont conservés pour l’historique.',
       );
     }
+
     const collaborator = await this.prisma.companyUser.delete({
       where: { id: collaboratorId },
     });
@@ -810,12 +844,17 @@ export class AdminService {
         company: { select: { status: true } },
       },
     });
-    if (!service) throw new NotFoundException('Prestation introuvable.');
+
+    if (!service) {
+      throw new NotFoundException('Prestation introuvable.');
+    }
+
     if (service.company.status !== CompanyStatus.ACTIVE) {
       throw new BadRequestException(
         'Le catalogue d’une entreprise fermée ne peut pas être modifié.',
       );
     }
+
     const unitPrice = data.unitPrice ?? service.unitPrice;
     const taxRate = data.taxRate ?? service.taxRate ?? 0;
     const updated = await this.prisma.companyService.update({
@@ -841,12 +880,17 @@ export class AdminService {
       where: { id: serviceId },
       select: { company: { select: { status: true } } },
     });
-    if (!service) throw new NotFoundException('Prestation introuvable.');
+
+    if (!service) {
+      throw new NotFoundException('Prestation introuvable.');
+    }
+
     if (service.company.status !== CompanyStatus.ACTIVE) {
       throw new BadRequestException(
         'Le catalogue d’une entreprise fermée ne peut pas être modifié.',
       );
     }
+
     await this.prisma.companyService.delete({ where: { id: serviceId } });
     await this.audit(
       adminUserId,
@@ -932,18 +976,23 @@ export class AdminService {
         },
       },
     });
+
     if (!user) {
       throw new NotFoundException('Utilisateur introuvable.');
     }
+
     await this.assertCanManageUser(adminUserId, userId, user.appUserRole);
+
     if (user.closedAt) {
       throw new BadRequestException('Ce compte est clôturé.');
     }
+
     if (user.accountType !== AccountType.BUSINESS_OWNER) {
       throw new BadRequestException(
         'Les collaborateurs ne possèdent pas d’abonnement personnel.',
       );
     }
+
     if (user.subscription?.pendingSubscriptionPlan) {
       throw new BadRequestException(
         'Un changement d’offre est déjà programmé pour cet utilisateur.',
@@ -954,6 +1003,7 @@ export class AdminService {
       user.subscription?.subscriptionPlan ??
       user.subscriptionPlan ??
       SubscriptionPlan.FREE;
+
     if (
       targetPlan === SubscriptionPlan.FREE &&
       (!user.subscription?.subscriptionId || !user.subscription.isActive)
@@ -971,6 +1021,7 @@ export class AdminService {
         ) {
           return { unchanged: true };
         }
+
         await transaction.userSubscription.upsert({
           where: { userId },
           create: {
@@ -1005,9 +1056,11 @@ export class AdminService {
         });
         return { applied: true };
       });
+
       if ('unchanged' in result) {
         return result;
       }
+
       const emailSent = await this.sendSubscriptionMail(
         user.email,
         this.mail.createAdminPlanChangeMail({
@@ -1040,12 +1093,14 @@ export class AdminService {
       userId,
       targetPlan,
     );
+
     if (upgrade && 'stripeInvoiceId' in result && result.stripeInvoiceId) {
       await this.prisma.adminSubscriptionUpgrade.update({
         where: { id: upgrade.id },
         data: { stripeInvoiceId: result.stripeInvoiceId },
       });
     }
+
     await this.audit(
       adminUserId,
       'ADMIN_REQUESTED_SUBSCRIPTION_CHANGE',
@@ -1060,6 +1115,7 @@ export class AdminService {
           'Le lien de paiement Stripe est indisponible.',
         );
       }
+
       const emailSent = await this.sendSubscriptionMail(
         user.email,
         this.mail.createAdminCheckoutMail({
@@ -1070,6 +1126,7 @@ export class AdminService {
       );
       return { checkoutCreated: true, emailSent };
     }
+
     if ('scheduled' in result && result.scheduled) {
       const emailSent = await this.sendSubscriptionMail(
         user.email,
@@ -1081,6 +1138,7 @@ export class AdminService {
       );
       return { ...result, emailSent };
     }
+
     return result;
   }
 
@@ -1106,6 +1164,7 @@ export class AdminService {
       where: { userId },
       select: { pendingSubscriptionPlan: true },
     });
+
     if (!subscription?.pendingSubscriptionPlan) {
       throw new BadRequestException(
         'Aucun changement d’offre programmé pour cet utilisateur.',
@@ -1130,11 +1189,13 @@ export class AdminService {
       where: { userId },
       select: { subscriptionId: true },
     });
+
     if (!subscription?.subscriptionId) {
       throw new BadRequestException(
         'Cet utilisateur ne possède pas de souscription Stripe à resynchroniser.',
       );
     }
+
     await this.subscriptionWebhookService.syncSubscription(
       subscription.subscriptionId,
     );
@@ -1293,8 +1354,11 @@ export class AdminService {
 
   async search(query: string) {
     const value = query.trim();
-    if (value.length < 2)
+
+    if (value.length < 2) {
       return { users: [], companies: [], documents: [], payments: [] };
+    }
+
     const [users, companies, documents, payments] = await Promise.all([
       this.prisma.user.findMany({
         where: {
@@ -1363,7 +1427,11 @@ export class AdminService {
       where: { id: userId },
       select: { appUserRole: true },
     });
-    if (!user) throw new NotFoundException('Utilisateur introuvable.');
+
+    if (!user) {
+      throw new NotFoundException('Utilisateur introuvable.');
+    }
+
     await this.assertCanManageUser(adminUserId, userId, user.appUserRole);
   }
 
@@ -1372,11 +1440,15 @@ export class AdminService {
     userId: string,
     targetRole: AppUserRole,
   ) {
-    if (targetRole === AppUserRole.USER || adminUserId === userId) return;
+    if (targetRole === AppUserRole.USER || adminUserId === userId) {
+      return;
+    }
+
     const admin = await this.prisma.user.findUnique({
       where: { id: adminUserId },
       select: { appUserRole: true },
     });
+
     if (admin?.appUserRole !== AppUserRole.SUPERADMIN) {
       throw new ForbiddenException(
         'Seul un super administrateur peut modifier un autre administrateur.',

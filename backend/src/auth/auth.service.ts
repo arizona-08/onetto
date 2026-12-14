@@ -60,6 +60,7 @@ export class AuthService {
         existingUser.password,
         data.password,
       );
+
       if (!isPasswordValid) {
         throw new BadRequestException('Invalid email or password.');
       }
@@ -67,6 +68,7 @@ export class AuthService {
       if (existingUser.closedAt) {
         throw new UnauthorizedException('Ce compte est clôturé.');
       }
+
       if (existingUser.bannedAt) {
         throw new UnauthorizedException('Ce compte est suspendu.');
       }
@@ -135,6 +137,7 @@ export class AuthService {
           passwordChangedAt: true,
         },
       });
+
       if (
         !user ||
         user.bannedAt ||
@@ -200,6 +203,7 @@ export class AuthService {
       process.env.FRONTEND_URL ?? 'http://localhost:3000'
     ).replace(/\/$/, '');
     const resetUrl = `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+
     try {
       await this.mailService.sendMail({
         to: user.email,

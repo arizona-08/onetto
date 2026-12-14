@@ -25,6 +25,7 @@ export class SuperPdpTokenCryptoService {
 
   decrypt(value: string): string {
     const [initializationVector, tag, encrypted, extra] = value.split('.');
+
     if (!initializationVector || !tag || !encrypted || extra) {
       throw new InternalServerErrorException(
         'Le jeton SuperPDP stocké est invalide.',
@@ -53,6 +54,7 @@ export class SuperPdpTokenCryptoService {
     const configuredKey = this.configService.get<string>(
       'SUPERPDP_TOKEN_ENCRYPTION_KEY',
     );
+
     if (!configuredKey) {
       throw new InternalServerErrorException(
         'La clé de chiffrement SuperPDP est absente.',
@@ -60,11 +62,13 @@ export class SuperPdpTokenCryptoService {
     }
 
     const key = Buffer.from(configuredKey, 'base64');
+
     if (key.length !== 32) {
       throw new InternalServerErrorException(
         'La clé de chiffrement SuperPDP doit contenir exactement 32 octets encodés en base64.',
       );
     }
+
     return key;
   }
 }

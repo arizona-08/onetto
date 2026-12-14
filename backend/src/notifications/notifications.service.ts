@@ -36,7 +36,11 @@ export class NotificationsService {
         },
       },
     });
-    if (!company || company.status === 'CLOSED') return;
+
+    if (!company || company.status === 'CLOSED') {
+      return;
+    }
+
     const recipients = [
       company.owner,
       ...company.companyUsers.map(({ user }) => user),
@@ -65,7 +69,11 @@ export class NotificationsService {
           },
           update: {},
         });
-        if (notification.createdAt.getTime() + 1_000 < Date.now()) return;
+
+        if (notification.createdAt.getTime() + 1_000 < Date.now()) {
+          return;
+        }
+
         await this.mail.sendMail({
           to: user.email,
           ...this.mail.createAppNotificationMail(input),

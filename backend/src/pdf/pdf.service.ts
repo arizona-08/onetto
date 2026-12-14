@@ -129,11 +129,13 @@ export class PdfService {
 
   async generate(data: InvoicePdfData): Promise<Buffer> {
     let logo: Buffer | null = null;
+
     if (data.company.logo?.s3Key && data.company.id) {
       logo = await this.storage.getCompanyLogo(
         data.company.id,
         data.company.logo.s3Key,
       );
+
       if (data.company.logo.contentType === 'image/svg+xml') {
         // PDFKit needs raster data; the SVG in S3 remains untouched.
         logo = await sharp(logo, { density: 144, limitInputPixels: 16_000_000 })
@@ -141,6 +143,7 @@ export class PdfService {
           .toBuffer();
       }
     }
+
     return new Promise((resolve, reject) => {
       const pdf = new PDFDocument({
         size: 'A4',
@@ -188,6 +191,7 @@ export class PdfService {
         : data.createdAt;
 
       let partyTop = 132;
+
       if (logo?.length) {
         const aspectRatio = logo.readUInt32BE(20) / logo.readUInt32BE(16);
         const logoWidth = Math.min(112, 140 / aspectRatio);
@@ -202,6 +206,7 @@ export class PdfService {
           .fontSize(21)
           .text('Onetto', 49, 49, { width: 98 });
       }
+
       pdf
         .fillColor(text)
         .font('Helvetica-Bold')
@@ -211,10 +216,18 @@ export class PdfService {
         .fillColor(muted)
         .font('Helvetica')
         .fontSize(10)
-        .text(data.documentNumber ? `N° ${data.documentNumber}` : 'BROUILLON — sans numéro', 275, 94, {
-          width: 278,
-          align: 'right',
-        });
+        .text(
+          data.documentNumber
+            ? `N° ${data.documentNumber}`
+            : 'BROUILLON — sans numéro',
+          275,
+          94,
+          {
+            width: 278,
+            align: 'right',
+          },
+        );
+
       if (stage) {
         const depositTitle =
           deposit && depositNumber > 0 && Number.isFinite(deposit.percentage)
@@ -228,6 +241,7 @@ export class PdfService {
             width: 278,
             align: 'right',
           });
+
         if (stage.kind === 'BALANCE') {
           pdf
             .fillColor(muted)
@@ -240,6 +254,7 @@ export class PdfService {
               { width: 278, align: 'right' },
             );
         }
+
         partyTop = Math.max(partyTop, 151);
       }
 
@@ -315,6 +330,7 @@ export class PdfService {
       const columns = [42, 227, 265, 332, 387, 427, 487];
       const widths = [185, 38, 67, 55, 40, 60, 66];
       y = this.tableHeader(pdf, y, columns);
+
       for (const service of displayedServices) {
         const net = service.quantity * service.unitPrice;
         pdf.font('Helvetica').fontSize(8);
@@ -323,10 +339,12 @@ export class PdfService {
           pdf.heightOfString(service.description, { width: widths[0] - 8 }) +
             16,
         );
+
         if (y + rowHeight > 650) {
           pdf.addPage();
           y = this.tableHeader(pdf, 50, columns);
         }
+
         pdf
           .fillColor(text)
           .font('Helvetica')
@@ -363,6 +381,7 @@ export class PdfService {
           .stroke();
         y += rowHeight;
       }
+
       const contractRows = stage
         ? [
             [
@@ -418,11 +437,13 @@ export class PdfService {
         : !isInvoice && data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
           ? 290
           : 220;
+
       if (boxY + summaryHeight > pdf.page.height - 42) {
         pdf.addPage();
         contractTop = 65;
         boxY = contractTop + (contractHeight ? contractHeight + 16 : 0);
       }
+
       if (contractRows.length) {
         pdf.rect(42, contractTop, 511, contractHeight).fill('#F7F7FC');
         let rowY = contractTop + 12;
@@ -440,6 +461,7 @@ export class PdfService {
           rowY += contractRowHeights[index];
         });
       }
+
       const vat = displayedGross - displayedNet;
       pdf
         .rect(
@@ -478,6 +500,7 @@ export class PdfService {
         !isFinal,
         Boolean(deposit),
       );
+
       if (isFinal) {
         this.total(
           pdf,
@@ -494,6 +517,7 @@ export class PdfService {
           true,
         );
       }
+
       const bankY = boxY + (isFinal ? 162 : 128);
       pdf.moveTo(42, bankY).lineTo(553, bankY).strokeColor(border).stroke();
       pdf
@@ -511,11 +535,13 @@ export class PdfService {
         .text(`BIC : ${data.company.BIC}`, 300, bankY + 58, {
           width: 253,
         });
+
       if (data.company.bank) {
         pdf.text(`Banque : ${data.company.bank}`, 42, bankY + 58, {
           width: 235,
         });
       }
+
       if (isFinal) {
         const references = stage.plan.stages
           .filter((item) => item.kind === 'DEPOSIT' && item.invoice)
@@ -531,6 +557,7 @@ export class PdfService {
             { width: 235 },
           );
       }
+
       if (
         !isInvoice &&
         data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
@@ -552,6 +579,7 @@ export class PdfService {
             { width: 510 },
           );
       }
+
       const closingY =
         !isInvoice && data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
           ? bankY + 125
@@ -625,16 +653,20 @@ export class PdfService {
       .text(name, x, y + 16, { width: 228 });
     let nextY = y + 16 + pdf.heightOfString(name, { width: 228 }) + 4;
     pdf.fillColor(text).font('Helvetica').fontSize(9);
+
     for (const line of addressLines.filter(Boolean)) {
       pdf.text(line, x, nextY, { width: 228 });
       nextY += pdf.heightOfString(line, { width: 228 }) + 2;
     }
+
     nextY += 7;
+
     for (const detail of details.filter(Boolean)) {
       pdf.fillColor(muted).font('Helvetica').fontSize(7.5);
       pdf.text(detail, x, nextY, { width: 228 });
       nextY += pdf.heightOfString(detail, { width: 228 }) + 4;
     }
+
     return nextY;
   }
 

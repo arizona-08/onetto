@@ -132,13 +132,17 @@ export class PlanAccessService {
       where: { id: companyId },
       select: { status: true },
     });
+
     if (company?.status !== 'ACTIVE') {
       throw new ForbiddenException('Cette entreprise est fermée.');
     }
+
     const access = await this.getCompanyAccess(companyId);
+
     if (!access.features[feature]) {
       throw new ForbiddenException(FEATURE_LABELS[feature]);
     }
+
     return access;
   }
 
@@ -172,6 +176,7 @@ export class PlanAccessService {
       where: { ownerId: userId, status: 'ACTIVE' },
     });
     const targetAccess = this.getAccess(targetPlan);
+
     if (ownedCompanies > targetAccess.maxOwnedCompanies) {
       throw new BadRequestException(
         `Votre offre ${targetAccess.currentPlan} permet de gérer au maximum ${targetAccess.maxOwnedCompanies} entreprise${targetAccess.maxOwnedCompanies > 1 ? 's' : ''}. Fermez les entreprises supplémentaires avant de changer d'offre.`,

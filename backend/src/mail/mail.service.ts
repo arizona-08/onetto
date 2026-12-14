@@ -325,9 +325,11 @@ export class MailService {
     const details: Array<[string, string]> = [
       ['Offre invitée', this.escapeHtml(plan)],
     ];
+
     if (!isFree) {
       details.push(['Remise récurrente', this.escapeHtml(discount)]);
     }
+
     details.push(['Adresse invitée', this.escapeHtml(input.email)]);
     return {
       subject: isFree
@@ -861,6 +863,7 @@ export class MailService {
           dueDateLabel: 'Date limite d’autorisation',
           closing: 'Merci de finaliser cette autorisation avant cette date.',
         };
+
       case 'INSTALMENT_PAYMENT_OVERDUE': {
         const instalment = input.instalmentNumber
           ? `n°${input.instalmentNumber}`

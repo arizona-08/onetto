@@ -39,6 +39,7 @@ export class SubscriptionWebhookService {
         await this.markEventAsProcessed(event.id);
         break;
       }
+
       case 'invoice.paid': {
         const invoice = event.data.object;
         const subscriptionRef =
@@ -50,6 +51,7 @@ export class SubscriptionWebhookService {
 
         if (subscriptionId) {
           await this.syncSubscription(subscriptionId);
+
           if (invoice.billing_reason === 'subscription_update') {
             await this.sendAdminUpgradeConfirmation(invoice.id, subscriptionId);
           }
@@ -62,6 +64,7 @@ export class SubscriptionWebhookService {
         await this.markEventAsProcessed(event.id);
         break;
       }
+
       case 'invoice.payment_failed': {
         const invoice = event.data.object;
         const subscriptionRef =
@@ -70,12 +73,15 @@ export class SubscriptionWebhookService {
           typeof subscriptionRef === 'string'
             ? subscriptionRef
             : subscriptionRef?.id;
+
         if (subscriptionId) {
           await this.syncSubscription(subscriptionId);
         }
+
         await this.markEventAsProcessed(event.id);
         break;
       }
+
       default:
         this.logger.warn(`Unhandled event type: ${event.type}`);
     }
@@ -132,6 +138,7 @@ export class SubscriptionWebhookService {
           where: { id: userId },
           select: { id: true, subscriptionPlan: true },
         }));
+
       if (!user) {
         this.logger.warn(
           `Ignoring Stripe subscription ${stripeSubscriptionId}: local user ${userId} does not exist.`,
@@ -188,6 +195,7 @@ export class SubscriptionWebhookService {
       });
 
       const adminInvitationId = subscription.metadata.adminInvitationId;
+
       if (subscription.status === 'active' && adminInvitationId) {
         await tx.adminUserInvitation.updateMany({
           where: {
@@ -213,6 +221,7 @@ export class SubscriptionWebhookService {
     stripeSubscriptionId: string,
   ): Promise<void> {
     const invoice = await this.stripe.invoices.retrieve(invoiceId);
+
     if (invoice.status !== 'paid') {
       return;
     }
@@ -247,16 +256,20 @@ export class SubscriptionWebhookService {
           orderBy: { createdAt: 'desc' },
         });
     const upgrade = exactMatch ?? fallbackMatch;
+
     if (!upgrade || upgrade.emailSentAt) {
       return;
     }
+
     if (!exactMatch) {
       const invoiceContainsTargetPlan = invoice.lines.data.some((line) => {
         const price = line.pricing?.price_details?.price;
         const priceId = typeof price === 'string' ? price : price?.id;
+
         if (!priceId) {
           return false;
         }
+
         try {
           return (
             this.matchPriceIdToSubscriptionPlan(priceId) === upgrade.targetPlan
@@ -265,10 +278,12 @@ export class SubscriptionWebhookService {
           return false;
         }
       });
+
       if (!invoiceContainsTargetPlan) {
         return;
       }
     }
+
     if (!invoice.invoice_pdf) {
       throw new Error(`La facture PDF Stripe ${invoice.id} est indisponible.`);
     }
@@ -292,6 +307,7 @@ export class SubscriptionWebhookService {
         emailSendingAt: claimedAt,
       },
     });
+
     if (claim.count !== 1) {
       throw new Error(
         `Le mail de la facture ${invoice.id} est déjà en cours d’envoi.`,
@@ -343,35 +359,44 @@ export class SubscriptionWebhookService {
 
   private async downloadInvoicePdf(url: string): Promise<Buffer> {
     const parsedUrl = new URL(url);
+
     if (
       parsedUrl.protocol !== 'https:' ||
       !parsedUrl.hostname.endsWith('.stripe.com')
     ) {
       throw new Error('URL de facture Stripe invalide.');
     }
+
     const response = await fetch(url, {
       signal: AbortSignal.timeout(15_000),
     });
+
     if (!response.ok) {
       throw new Error(
         `Téléchargement de la facture Stripe impossible : ${response.status}.`,
       );
     }
+
     const contentLength = Number(response.headers.get('content-length'));
+
     if (contentLength > 10 * 1024 * 1024) {
       throw new Error(
         'La facture Stripe dépasse la taille maximale autorisée.',
       );
     }
+
     const pdf = Buffer.from(await response.arrayBuffer());
+
     if (pdf.length > 10 * 1024 * 1024) {
       throw new Error(
         'La facture Stripe dépasse la taille maximale autorisée.',
       );
     }
+
     if (pdf.subarray(0, 4).toString() !== '%PDF') {
       throw new Error('Le document Stripe reçu n’est pas un PDF valide.');
     }
+
     return pdf;
   }
 

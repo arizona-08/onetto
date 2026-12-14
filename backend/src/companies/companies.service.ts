@@ -39,11 +39,14 @@ export class CompaniesService {
     });
     this.logoLocks.set(companyId, current);
     await previous;
+
     try {
       return await action();
     } finally {
-      if (this.logoLocks.get(companyId) === current)
+      if (this.logoLocks.get(companyId) === current) {
         this.logoLocks.delete(companyId);
+      }
+
       unlock();
     }
   }
@@ -72,10 +75,13 @@ export class CompaniesService {
     },
   ) {
     const company = await this.getOwnedCompany(companyId, userId);
-    if (company.status === 'CLOSED')
+
+    if (company.status === 'CLOSED') {
       throw new BadRequestException(
         'Une entreprise fermée ne peut pas être modifiée.',
       );
+    }
+
     if (!file?.buffer?.length || file.buffer.length > 2_000_000) {
       throw new BadRequestException('Le logo doit peser moins de 2 Mo.');
     }
@@ -89,11 +95,13 @@ export class CompaniesService {
       ['svg', ['image/svg+xml', 'svg']],
     ]);
     const expected = extension ? accepted.get(extension) : undefined;
+
     if (!expected || file.mimetype !== expected[0]) {
       throw new BadRequestException(
         'Format accepté : PNG, JPG, JPEG, WEBP ou SVG.',
       );
     }
+
     if (
       extension === 'svg' &&
       /<!DOCTYPE|<!ENTITY|<\?|<\s*(?:script|foreignObject|image|use|animate|set|filter|feImage)\b|\bon[a-z]+\s*=|\b(?:href|xlink:href|style)\s*=|url\s*\(/i.test(
@@ -106,10 +114,15 @@ export class CompaniesService {
     }
 
     let content: Buffer;
+
     try {
       const image = sharp(file.buffer, { limitInputPixels: 16_000_000 });
       const metadata = await image.metadata();
-      if (metadata.format !== expected[1]) throw new Error('Format incohérent');
+
+      if (metadata.format !== expected[1]) {
+        throw new Error('Format incohérent');
+      }
+
       content =
         extension === 'svg'
           ? file.buffer
@@ -128,8 +141,11 @@ export class CompaniesService {
         where: { companyId },
         select: { s3Key: true },
       });
-      if (previous?.s3Key)
+
+      if (previous?.s3Key) {
         await this.storage.deleteCompanyLogo(companyId, previous.s3Key);
+      }
+
       // Clear the reference before uploading: a failed upload must not leave a deleted S3 key in use.
       await this.prismaService.$transaction([
         this.prismaService.companyLogo.deleteMany({ where: { companyId } }),
@@ -146,6 +162,7 @@ export class CompaniesService {
         content,
         contentType,
       });
+
       try {
         const [, updatedCompany] = await this.prismaService.$transaction([
           this.prismaService.companyLogo.create({
@@ -166,17 +183,23 @@ export class CompaniesService {
 
   async removeLogo(companyId: string, userId: string) {
     const company = await this.getOwnedCompany(companyId, userId);
-    if (company.status === 'CLOSED')
+
+    if (company.status === 'CLOSED') {
       throw new BadRequestException(
         'Une entreprise fermée ne peut pas être modifiée.',
       );
+    }
+
     return this.withLogoLock(companyId, async () => {
       const previous = await this.prismaService.companyLogo.findUnique({
         where: { companyId },
         select: { s3Key: true },
       });
-      if (previous?.s3Key)
+
+      if (previous?.s3Key) {
         await this.storage.deleteCompanyLogo(companyId, previous.s3Key);
+      }
+
       await this.prismaService.$transaction([
         this.prismaService.companyLogo.deleteMany({ where: { companyId } }),
         this.prismaService.company.update({
@@ -195,12 +218,18 @@ export class CompaniesService {
       where: { companyId },
       select: { s3Key: true, contentType: true },
     });
-    if (!logo) throw new NotFoundException('Logo introuvable.');
-    if (logo.s3Key)
+
+    if (!logo) {
+      throw new NotFoundException('Logo introuvable.');
+    }
+
+    if (logo.s3Key) {
       return {
         content: await this.storage.getCompanyLogo(companyId, logo.s3Key),
         contentType: logo.contentType ?? 'image/png',
       };
+    }
+
     throw new NotFoundException('Logo introuvable.');
   }
 
@@ -240,9 +269,11 @@ export class CompaniesService {
         const owners = await prisma.$queryRaw<Array<{ closedAt: Date | null }>>`
           SELECT "closedAt" FROM "User" WHERE "id" = ${ownerId} FOR UPDATE
         `;
+
         if (!owners.length || owners[0].closedAt) {
           throw new BadRequestException('Ce compte est clôturé.');
         }
+
         const createdCompany = await prisma.company.create({
           data: {
             ...data,
@@ -579,9 +610,14 @@ export class CompaniesService {
   }
 
   private assertValidServicePricing(unitPrice: number, taxRate?: number) {
-    if (!Number.isFinite(unitPrice) || unitPrice < 0 ||
-      (taxRate != null && (!Number.isFinite(taxRate) || taxRate < 0))) {
-      throw new BadRequestException('Le prix unitaire et la TVA ne peuvent pas être négatifs.');
+    if (
+      !Number.isFinite(unitPrice) ||
+      unitPrice < 0 ||
+      (taxRate != null && (!Number.isFinite(taxRate) || taxRate < 0))
+    ) {
+      throw new BadRequestException(
+        'Le prix unitaire et la TVA ne peuvent pas être négatifs.',
+      );
     }
   }
 
@@ -595,11 +631,13 @@ export class CompaniesService {
     userId: string,
   ) {
     const company = await this.getOwnedCompany(companyId, userId);
+
     if (company.status === 'CLOSED') {
       throw new BadRequestException(
         'Une entreprise fermée ne peut pas être modifiée.',
       );
     }
+
     const companyData = { ...data };
     delete companyData.id;
     delete companyData.ownerId;
@@ -629,6 +667,7 @@ export class CompaniesService {
     const companyUser = await this.prismaService.companyUser.findFirst({
       where: { companyId, userId },
     });
+
     if (companyUser?.isHidden) {
       throw new BadRequestException(
         'Démasquez cette entreprise avant de la sélectionner.',
@@ -651,6 +690,7 @@ export class CompaniesService {
   ) {
     try {
       const company = await this.getOwnedCompany(companyId, userId);
+
       if (action === 'reactivate' && company.closedByAccountClosureAt) {
         throw new BadRequestException(
           'Cette entreprise a été fermée avec le compte de son propriétaire.',
@@ -670,6 +710,7 @@ export class CompaniesService {
               'Le motif de fermeture est obligatoire.',
             );
           }
+
           newStatus = 'CLOSED';
           break;
         default:
@@ -757,6 +798,7 @@ export class CompaniesService {
 
   async deleteCompany(companyId: string, userId: string) {
     const company = await this.getOwnedCompany(companyId, userId);
+
     if (company.status === 'CLOSED') {
       throw new BadRequestException(
         'Une entreprise fermée est conservée pour des raisons légales et ne peut pas être supprimée.',
@@ -766,6 +808,7 @@ export class CompaniesService {
     const invoicesCount = await this.prismaService.document.count({
       where: { companyId, type: 'INVOICE' },
     });
+
     if (invoicesCount > 0) {
       throw new BadRequestException(
         'Cette entreprise possède des factures et ne peut pas être supprimée.',

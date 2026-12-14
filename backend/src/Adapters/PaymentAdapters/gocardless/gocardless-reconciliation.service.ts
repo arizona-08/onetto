@@ -51,10 +51,13 @@ export class GoCardlessReconciliationService {
         },
       },
     });
+
     if (!plan || plan.invoice.type !== 'INVOICE') {
       throw new NotFoundException('Échéancier introuvable.');
     }
+
     const company = plan.invoice.company;
+
     if (
       company.status !== 'ACTIVE' ||
       (company.ownerId !== user.id && company.companyUsers.length === 0)
@@ -63,6 +66,7 @@ export class GoCardlessReconciliationService {
         'Vous ne pouvez pas actualiser cette facture.',
       );
     }
+
     if (
       plan.lastReconciledAt &&
       plan.lastReconciledAt.getTime() > Date.now() - 5 * 60_000
@@ -72,6 +76,7 @@ export class GoCardlessReconciliationService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+
     return this.reconcilePaymentPlan(plan.id);
   }
 
@@ -80,19 +85,62 @@ export class GoCardlessReconciliationService {
       where: { id: stageId },
       include: {
         payment: true,
-        plan: { include: { estimate: { include: { company: { include: { companyUsers: { where: { userId: user.id, role: 'ADMIN', isHidden: false } }, companyPaymentAccount: true } } } } } },
+        plan: {
+          include: {
+            estimate: {
+              include: {
+                company: {
+                  include: {
+                    companyUsers: {
+                      where: {
+                        userId: user.id,
+                        role: 'ADMIN',
+                        isHidden: false,
+                      },
+                    },
+                    companyPaymentAccount: true,
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
-    if (!stage?.payment?.providerPaymentId) throw new NotFoundException('Aucun prélèvement GoCardless connu pour ce jalon.');
+
+    if (!stage?.payment?.providerPaymentId) {
+      throw new NotFoundException(
+        'Aucun prélèvement GoCardless connu pour ce jalon.',
+      );
+    }
+
     const company = stage.plan.estimate.company;
-    if (company.status !== 'ACTIVE' || (company.ownerId !== user.id && company.companyUsers.length === 0)) {
-      throw new ForbiddenException('Vous ne pouvez pas actualiser ce prélèvement.');
+
+    if (
+      company.status !== 'ACTIVE' ||
+      (company.ownerId !== user.id && company.companyUsers.length === 0)
+    ) {
+      throw new ForbiddenException(
+        'Vous ne pouvez pas actualiser ce prélèvement.',
+      );
     }
-    if (stage.payment.lastReconciledAt && stage.payment.lastReconciledAt.getTime() > Date.now() - 5 * 60_000) {
-      throw new HttpException('Ce prélèvement a déjà été actualisé récemment.', HttpStatus.TOO_MANY_REQUESTS);
+
+    if (
+      stage.payment.lastReconciledAt &&
+      stage.payment.lastReconciledAt.getTime() > Date.now() - 5 * 60_000
+    ) {
+      throw new HttpException(
+        'Ce prélèvement a déjà été actualisé récemment.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
+
     const organisationId = company.companyPaymentAccount?.providerAccountId;
-    if (!organisationId) throw new BadRequestException('Le compte GoCardless est introuvable.');
+
+    if (!organisationId) {
+      throw new BadRequestException('Le compte GoCardless est introuvable.');
+    }
+
     await this.paymentHandler.handleWebhook({
       id: `manual-reconcile-${stage.payment.id}`,
       created_at: new Date().toISOString(),
@@ -100,10 +148,17 @@ export class GoCardlessReconciliationService {
       action: 'created',
       organisation_id: organisationId,
       links: { payment: stage.payment.providerPaymentId },
-      details: {}, metadata: {}, resource_metadata: {},
+      details: {},
+      metadata: {},
+      resource_metadata: {},
     });
-    await this.prisma.contractStagePayment.update({ where: { id: stage.payment.id }, data: { lastReconciledAt: new Date() } });
-    return this.prisma.contractStagePayment.findUnique({ where: { id: stage.payment.id } });
+    await this.prisma.contractStagePayment.update({
+      where: { id: stage.payment.id },
+      data: { lastReconciledAt: new Date() },
+    });
+    return this.prisma.contractStagePayment.findUnique({
+      where: { id: stage.payment.id },
+    });
   }
 
   async reconcileOneTimeInvoice(invoiceId: string, user: User) {
@@ -145,9 +200,11 @@ export class GoCardlessReconciliationService {
         },
       },
     });
+
     if (!invoice || invoice.type !== 'INVOICE') {
       throw new NotFoundException('Facture introuvable.');
     }
+
     if (
       invoice.company.status !== 'ACTIVE' ||
       (invoice.company.ownerId !== user.id &&
@@ -157,6 +214,7 @@ export class GoCardlessReconciliationService {
         'Vous ne pouvez pas actualiser cette facture.',
       );
     }
+
     if (
       invoice.invoicePaymentMode?.paymentMode === 'INSTALMENTS' ||
       invoice.invoiceStatus === 'DRAFT' ||
@@ -167,6 +225,7 @@ export class GoCardlessReconciliationService {
         'Aucun paiement unique GoCardless à actualiser pour cette facture.',
       );
     }
+
     if (
       invoice.payByBankPayments.length === 0 ||
       invoice.payByBankPayments.every((payment) =>
@@ -182,12 +241,17 @@ export class GoCardlessReconciliationService {
     }
 
     const client = await this.oauth.getClientForCompany(invoice.companyId);
+
     for (const payment of invoice.payByBankPayments) {
       for (const attempt of payment.payByBankPaymentAttempts) {
-        if (!attempt.providerPaymentId) continue;
+        if (!attempt.providerPaymentId) {
+          continue;
+        }
+
         const providerPayment = await client.payments.find(
           attempt.providerPaymentId,
         );
+
         if (
           !providerPayment ||
           providerPayment.links?.instalment_schedule ||
@@ -195,13 +259,16 @@ export class GoCardlessReconciliationService {
         ) {
           throw new ConflictException('Correspondance bancaire incohérente.');
         }
+
         await this.paymentHandler.syncKnownPaymentAttemptStatus(
           { ...attempt, payByBankPaymentId: payment.id },
           providerPayment.status as string,
         );
       }
+
       await this.invoiceStatus.refreshFromPaymentAttempt(payment.id, false);
     }
+
     return {
       message:
         'Les informations du paiement ont été actualisées avec GoCardless.',
@@ -221,9 +288,11 @@ export class GoCardlessReconciliationService {
       },
       data: { reconciliationLeaseUntil: lease },
     });
+
     if (claimed.count !== 1) {
       throw new ConflictException('Une actualisation est déjà en cours.');
     }
+
     try {
       const result = await this.reconcileClaimedPlan(planId);
       const interval = result.allPaid
@@ -288,6 +357,7 @@ export class GoCardlessReconciliationService {
         },
       },
     });
+
     if (
       !instalment ||
       instalment.invoiceInstalmentPlan.invoice.companyId !== companyId
@@ -296,8 +366,10 @@ export class GoCardlessReconciliationService {
         'Paiement introuvable pour cette entreprise.',
       );
     }
+
     const client = await this.oauth.getClientForCompany(companyId);
     const payment = await client.payments.find(providerPaymentId);
+
     if (
       !payment ||
       payment.links?.instalment_schedule !==
@@ -309,11 +381,13 @@ export class GoCardlessReconciliationService {
     ) {
       throw new ConflictException('Correspondance bancaire incohérente.');
     }
+
     if (
       instalment.invoiceInstalmentPlan.invoice.invoiceStatus === 'PAID_MANUALLY'
     ) {
       return;
     }
+
     await this.paymentHandler.syncInstalmentStatus(
       instalment,
       payment.status as string,
@@ -342,6 +416,7 @@ export class GoCardlessReconciliationService {
         },
       },
     });
+
     if (!plan.providerScheduledId) {
       return {
         allPaid: false,
@@ -350,23 +425,29 @@ export class GoCardlessReconciliationService {
         requiresPaymentReview: true,
       };
     }
+
     const client = await this.oauth.getClientForCompany(plan.invoice.companyId);
     const schedule = await client.instalmentSchedules.find(
       plan.providerScheduledId,
     );
+
     if (!schedule || schedule.id !== plan.providerScheduledId) {
       throw new ConflictException('Échéancier GoCardless introuvable.');
     }
+
     if (
       plan.providerMandateId &&
       schedule.links?.mandate !== plan.providerMandateId
     ) {
       throw new ConflictException('Mandat GoCardless incohérent.');
     }
+
     const scheduleIds = schedule.links?.payments ?? [];
+
     if (new Set(scheduleIds).size !== scheduleIds.length) {
       throw new ConflictException('Paiements GoCardless dupliqués.');
     }
+
     const ids = [
       ...new Set([
         ...scheduleIds,
@@ -379,9 +460,11 @@ export class GoCardlessReconciliationService {
     const payments = await Promise.all(
       ids.map((id) => client.payments.find(id)),
     );
+
     for (let index = 0; index < ids.length; index++) {
       const id = ids[index];
       const payment = payments[index];
+
       if (
         !payment ||
         payment.links?.instalment_schedule !== plan.providerScheduledId ||
@@ -391,9 +474,11 @@ export class GoCardlessReconciliationService {
         requiresPaymentReview = true;
         continue;
       }
+
       let instalment = plan.invoicePaymentInstalments.find(
         (item) => item.providerPaymentId === id,
       );
+
       if (!instalment) {
         const matches = plan.invoicePaymentInstalments.filter(
           (item) =>
@@ -410,10 +495,12 @@ export class GoCardlessReconciliationService {
             other.amount === payment.amount &&
             other.charge_date === payment.charge_date,
         );
+
         if (matches.length !== 1 || competingPayments.length !== 1) {
           requiresPaymentReview = true;
           continue;
         }
+
         instalment = matches[0];
         const elsewhere = await this.prisma.invoicePaymentInstalment.findUnique(
           {
@@ -421,24 +508,30 @@ export class GoCardlessReconciliationService {
             select: { id: true },
           },
         );
+
         if (elsewhere) {
           requiresPaymentReview = true;
           continue;
         }
+
         const bound = await this.prisma.invoicePaymentInstalment.updateMany({
           where: { id: instalment.id, providerPaymentId: null },
           data: { providerPaymentId: id },
         });
+
         if (bound.count !== 1) {
           requiresPaymentReview = true;
           continue;
         }
+
         instalment.providerPaymentId = id;
       }
+
       if (Number(payment.amount) !== instalment.amountInCents) {
         requiresPaymentReview = true;
         continue;
       }
+
       if (plan.invoice.invoiceStatus !== 'PAID_MANUALLY') {
         await this.paymentHandler.syncInstalmentStatus(
           {
@@ -449,6 +542,7 @@ export class GoCardlessReconciliationService {
         );
       }
     }
+
     await this.invoiceStatus.refreshFromInstalment(plan.invoiceId);
     const statuses = await this.prisma.invoicePaymentInstalment.findMany({
       where: { invoiceInstalmentPlan: { invoiceId: plan.invoiceId } },
@@ -507,6 +601,7 @@ export class GoCardlessReconciliationService {
       orderBy: { id: 'asc' },
       take: 50,
     });
+
     for (const plan of plans) {
       try {
         await this.reconcilePaymentPlan(plan.id);
@@ -529,14 +624,33 @@ export class GoCardlessReconciliationService {
         ],
       },
       include: {
-        stage: { include: { plan: { include: { estimate: { include: { company: { include: { companyPaymentAccount: true } } } } } } } },
+        stage: {
+          include: {
+            plan: {
+              include: {
+                estimate: {
+                  include: {
+                    company: { include: { companyPaymentAccount: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
       orderBy: { lastReconciledAt: 'asc' },
       take: 50,
     });
+
     for (const entry of due) {
-      const organisationId = entry.stage.plan.estimate.company.companyPaymentAccount?.providerAccountId;
-      if (!organisationId || !entry.providerPaymentId) continue;
+      const organisationId =
+        entry.stage.plan.estimate.company.companyPaymentAccount
+          ?.providerAccountId;
+
+      if (!organisationId || !entry.providerPaymentId) {
+        continue;
+      }
+
       try {
         await this.paymentHandler.handleWebhook({
           id: `reconcile-${entry.id}`,
@@ -554,7 +668,9 @@ export class GoCardlessReconciliationService {
           data: { lastReconciledAt: new Date() },
         });
       } catch (error) {
-        this.logger.warn(`Réconciliation du prélèvement contractuel ${entry.id} impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
+        this.logger.warn(
+          `Réconciliation du prélèvement contractuel ${entry.id} impossible : ${error instanceof Error ? error.message : 'erreur inconnue'}`,
+        );
       }
     }
   }

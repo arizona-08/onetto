@@ -33,8 +33,15 @@ export class AccountClosureService {
       where: { id: userId },
       select: { password: true, closedAt: true },
     });
-    if (!user) throw new UnauthorizedException('Compte indisponible.');
-    if (user.closedAt) return { closed: true };
+
+    if (!user) {
+      throw new UnauthorizedException('Compte indisponible.');
+    }
+
+    if (user.closedAt) {
+      return { closed: true };
+    }
+
     if (!(await argon2.verify(user.password, password))) {
       throw new BadRequestException('Mot de passe incorrect.');
     }
@@ -42,6 +49,7 @@ export class AccountClosureService {
     const at = new Date();
     const unusablePassword = await argon2.hash(randomBytes(32).toString('hex'));
     let result: boolean;
+
     try {
       result = await this.prisma.$transaction(
         async (tx) => {
@@ -60,7 +68,10 @@ export class AccountClosureService {
               passwordResetExpiresAt: null,
             },
           });
-          if (claimed.count === 0) return false;
+
+          if (claimed.count === 0) {
+            return false;
+          }
 
           await tx.accountClosure.create({ data: { userId } });
           const owned = await tx.company.findMany({
@@ -71,6 +82,7 @@ export class AccountClosureService {
               companyUsers: { select: { userId: true } },
             },
           });
+
           for (const company of owned) {
             await this.companies.closeCompany(
               tx,
@@ -82,6 +94,7 @@ export class AccountClosureService {
             const recipients = [
               ...new Set(company.companyUsers.map((member) => member.userId)),
             ].filter((id) => id !== userId);
+
             if (recipients.length) {
               await tx.appNotification.createMany({
                 data: recipients.map((recipientId) => ({
@@ -96,7 +109,9 @@ export class AccountClosureService {
               });
             }
           }
+
           const companyIds = owned.map((company) => company.id);
+
           if (companyIds.length) {
             await tx.user.updateMany({
               where: { lastConnectedCompanyId: { in: companyIds } },
@@ -113,6 +128,7 @@ export class AccountClosureService {
               data: { status: 'SUSPENDED' },
             });
           }
+
           // Preserve CompanyUser on owned companies for attribution. CLOSED must
           // be enforced by all operational authorization checks.
           await tx.companyUser.deleteMany({
@@ -128,7 +144,11 @@ export class AccountClosureService {
       const existing = await this.prisma.accountClosure.findUnique({
         where: { userId },
       });
-      if (!existing) throw error;
+
+      if (!existing) {
+        throw error;
+      }
+
       result = false;
     }
 
@@ -136,14 +156,18 @@ export class AccountClosureService {
       const existing = await this.prisma.accountClosure.findUnique({
         where: { userId },
       });
-      if (!existing)
+
+      if (!existing) {
         throw new UnauthorizedException('Le compte a été modifié. Réessayez.');
+      }
     }
+
     if (result) {
       void this.process(userId).catch((error: unknown) =>
         this.logger.error(`Clôture ${userId} différée : ${String(error)}`),
       );
     }
+
     return { closed: true };
   }
 
@@ -157,6 +181,7 @@ export class AccountClosureService {
       select: { userId: true },
       take: 20,
     });
+
     for (const closure of closures) {
       await this.process(closure.userId).catch((error: unknown) =>
         this.logger.error(
@@ -193,19 +218,23 @@ export class AccountClosureService {
     ) {
       throw new BadRequestException('Action de revue inconnue.');
     }
+
     const closure = await this.prisma.accountClosure.findUnique({
       where: { userId },
       select: { pendingActions: true, reviewedActions: true },
     });
+
     if (!closure?.pendingActions.includes(action)) {
       throw new BadRequestException('Action absente de cette clôture.');
     }
+
     if (!closure.reviewedActions.includes(action)) {
       await this.prisma.accountClosure.update({
         where: { userId },
         data: { reviewedActions: { push: action }, nextAttemptAt: new Date() },
       });
     }
+
     await this.process(userId);
     return { acknowledged: true };
   }
@@ -223,7 +252,11 @@ export class AccountClosureService {
       },
       data: { processingAt: now, lastAttemptAt: now },
     });
-    if (claimed.count !== 1) return;
+
+    if (claimed.count !== 1) {
+      return;
+    }
+
     try {
       const pending: string[] = [];
       let errorCode: string | null = null;
@@ -235,11 +268,13 @@ export class AccountClosureService {
         where: { userId },
         select: { subscriptionId: true, pendingStripeScheduleId: true },
       });
+
       if (subscription?.subscriptionId) {
         try {
           const remote = await this.stripe.subscriptions.retrieve(
             subscription.subscriptionId,
           );
+
           if (remote.status !== 'canceled' && !remote.cancel_at_period_end) {
             // Preserve the paid period while preventing another renewal.
             await this.stripe.subscriptions.update(
@@ -250,15 +285,19 @@ export class AccountClosureService {
               },
             );
           }
+
           const confirmed = await this.stripe.subscriptions.retrieve(remote.id);
+
           if (
             confirmed.status !== 'canceled' &&
             !confirmed.cancel_at_period_end
           ) {
             pending.push('STRIPE_CANCELLATION');
           }
-          if (subscription.pendingStripeScheduleId)
+
+          if (subscription.pendingStripeScheduleId) {
             pending.push('STRIPE_SCHEDULE_REVIEW');
+          }
         } catch {
           pending.push('STRIPE_CANCELLATION');
           errorCode = 'STRIPE_UNAVAILABLE';
@@ -275,6 +314,7 @@ export class AccountClosureService {
           },
         },
       });
+
       for (const company of companies) {
         const [activePayments, activeInstalments] = await Promise.all([
           this.prisma.payByBankPayment.count({
@@ -293,15 +333,22 @@ export class AccountClosureService {
             },
           }),
         ]);
-        if (activePayments || activeInstalments)
+
+        if (activePayments || activeInstalments) {
           pending.push(`PAYMENT_SETTLEMENT:${company.id}`);
-        if (company.companyPaymentAccount)
+        }
+
+        if (company.companyPaymentAccount) {
           pending.push(`GOCARDLESS_REVIEW:${company.id}`);
+        }
+
         if (
           company.electronicInvoicingConnection?.accessTokenEncrypted ||
           company.electronicInvoicingConnection?.refreshTokenEncrypted
-        )
+        ) {
           pending.push(`SUPERPDP_REVIEW:${company.id}`);
+        }
+
         const [paymentLinks, transmissions] = await Promise.all([
           this.prisma.invoicePaymentLink.count({
             where: { invoice: { companyId: company.id }, linkStatus: 'VALID' },
@@ -315,9 +362,14 @@ export class AccountClosureService {
             },
           }),
         ]);
-        if (paymentLinks) pending.push(`PAYMENT_LINK_REVIEW:${company.id}`);
-        if (transmissions)
+
+        if (paymentLinks) {
+          pending.push(`PAYMENT_LINK_REVIEW:${company.id}`);
+        }
+
+        if (transmissions) {
           pending.push(`TRANSMISSION_SETTLEMENT:${company.id}`);
+        }
       }
 
       await this.sendClosureNotices(companies.map((company) => company.id));
@@ -329,7 +381,11 @@ export class AccountClosureService {
           user: { closedAt: null },
         },
       });
-      if (undelivered) pending.push('NOTIFICATIONS');
+
+      if (undelivered) {
+        pending.push('NOTIFICATIONS');
+      }
+
       const remaining = pending.filter(
         (action) => !closure.reviewedActions.includes(action),
       );
@@ -340,6 +396,7 @@ export class AccountClosureService {
           ? 'ACTION_REQUIRED'
           : 'WAITING_SETTLEMENT'
         : 'COMPLETED';
+
       if (status === 'COMPLETED') {
         await this.prisma.user.updateMany({
           where: {
@@ -356,6 +413,7 @@ export class AccountClosureService {
         });
         await this.prisma.appNotification.deleteMany({ where: { userId } });
       }
+
       await this.prisma.accountClosure.update({
         where: { userId },
         data: {
@@ -389,7 +447,10 @@ export class AccountClosureService {
   }
 
   private async sendClosureNotices(companyIds: string[]) {
-    if (!companyIds.length) return;
+    if (!companyIds.length) {
+      return;
+    }
+
     const notices = await this.prisma.appNotification.findMany({
       where: {
         companyId: { in: companyIds },
@@ -398,8 +459,12 @@ export class AccountClosureService {
       },
       include: { user: { select: { email: true, closedAt: true } } },
     });
+
     for (const notice of notices) {
-      if (notice.user.closedAt) continue;
+      if (notice.user.closedAt) {
+        continue;
+      }
+
       try {
         await this.mail.sendMail({
           to: notice.user.email,

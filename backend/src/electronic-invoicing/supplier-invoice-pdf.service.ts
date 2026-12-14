@@ -5,22 +5,37 @@ import { XMLParser } from 'fast-xml-parser';
 type XmlNode = Record<string, unknown>;
 
 const asText = (value: unknown): string => {
-  if (value == null) return '';
-  if (typeof value === 'object') return asText((value as XmlNode)['#text']);
+  if (value == null) {
+    return '';
+  }
+
+  if (typeof value === 'object') {
+    return asText((value as XmlNode)['#text']);
+  }
+
   return typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean'
     ? String(value)
     : '';
 };
+
 const first = (value: unknown): XmlNode => {
   const item: unknown = Array.isArray(value) ? value[0] : value;
   return item && typeof item === 'object' ? (item as XmlNode) : {};
 };
+
 const money = (value: unknown, currency: string) => {
-  if (value == null || asText(value) === '') return '—';
+  if (value == null || asText(value) === '') {
+    return '—';
+  }
+
   const amount = Number(asText(value));
-  if (!Number.isFinite(amount)) return asText(value) || '—';
+
+  if (!Number.isFinite(amount)) {
+    return asText(value) || '—';
+  }
+
   try {
     return new Intl.NumberFormat('fr-FR', {
       style: 'currency',
@@ -30,9 +45,14 @@ const money = (value: unknown, currency: string) => {
     return `${amount.toFixed(2)} ${currency}`;
   }
 };
+
 const date = (value: unknown) => {
   const raw = asText(value);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw || '—';
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return raw || '—';
+  }
+
   return `${raw.slice(8, 10)}/${raw.slice(5, 7)}/${raw.slice(0, 4)}`;
 };
 
@@ -40,6 +60,7 @@ const date = (value: unknown) => {
 export class SupplierInvoicePdfService {
   async render(original: Buffer): Promise<Buffer> {
     let invoice: XmlNode;
+
     try {
       const parsed: unknown = new XMLParser({
         removeNSPrefix: true,
@@ -51,6 +72,7 @@ export class SupplierInvoicePdfService {
         'Le fichier XML de la facture est illisible.',
       );
     }
+
     if (!invoice?.ID || !invoice.AccountingSupplierParty) {
       throw new BadGatewayException(
         'Cette facture XML ne peut pas être représentée en PDF pour le moment.',
@@ -81,8 +103,12 @@ export class SupplierInvoicePdfService {
 
       const pageWidth = pdf.page.width - 88;
       const muted = '#626B7A';
+
       const heading = (label: string) => {
-        if (pdf.y > 700) pdf.addPage();
+        if (pdf.y > 700) {
+          pdf.addPage();
+        }
+
         pdf
           .moveDown(1.4)
           .font('Helvetica-Bold')
@@ -91,8 +117,12 @@ export class SupplierInvoicePdfService {
           .text(label.toUpperCase());
         pdf.moveDown(0.5);
       };
+
       const row = (label: string, value: string) => {
-        if (!value) return;
+        if (!value) {
+          return;
+        }
+
         pdf
           .font('Helvetica')
           .fontSize(9)
@@ -102,6 +132,7 @@ export class SupplierInvoicePdfService {
           .text(value);
         pdf.moveDown(0.3);
       };
+
       const party = (label: string, partyNode: XmlNode) => {
         heading(label);
         const address = first(partyNode.PostalAddress);
@@ -146,6 +177,7 @@ export class SupplierInvoicePdfService {
 
       const delivery = first(invoice.Delivery);
       const deliveryAddress = first(first(delivery.DeliveryLocation).Address);
+
       if (Object.keys(deliveryAddress).length) {
         heading('Livraison');
         row(
@@ -167,6 +199,7 @@ export class SupplierInvoicePdfService {
 
       if (lines.length) {
         heading('Articles et prestations');
+
         for (const rawLine of lines) {
           const line = first(rawLine);
           const description =
@@ -193,7 +226,11 @@ export class SupplierInvoicePdfService {
             pdf.heightOfString(description, {
               width: pageWidth,
             }) + 37;
-          if (pdf.y + requiredHeight > 737) pdf.addPage();
+
+          if (pdf.y + requiredHeight > 737) {
+            pdf.addPage();
+          }
+
           pdf
             .moveTo(44, pdf.y)
             .lineTo(44 + pageWidth, pdf.y)
@@ -237,7 +274,10 @@ export class SupplierInvoicePdfService {
           ? invoice.Note
           : [invoice.Note]
         : [];
-      for (const note of notes) row('Note', asText(note));
+
+      for (const note of notes) {
+        row('Note', asText(note));
+      }
 
       pdf
         .moveDown(1.5)

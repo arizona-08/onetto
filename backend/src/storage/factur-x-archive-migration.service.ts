@@ -21,10 +21,16 @@ export class FacturXArchiveMigrationService {
         orderBy: { id: 'asc' },
         take: 25,
       });
-      if (!documents.length) break;
+
+      if (!documents.length) {
+        break;
+      }
 
       for (const document of documents) {
-        if (!document.facturXContent) continue;
+        if (!document.facturXContent) {
+          continue;
+        }
+
         const archived = await this.storage.archiveFacturX({
           companyId: document.companyId,
           documentId: document.id,

@@ -12,6 +12,7 @@ export class GoCardlessConnectionHealthService {
   @Cron('0 */15 * * * *', { timeZone: 'Europe/Paris' })
   async validateConnections(): Promise<void> {
     const result = await this.oauth.validateAllActiveCompanyAccounts();
+
     if (result.disconnected > 0) {
       this.logger.warn(
         `${result.disconnected} connexion(s) GoCardless désactivée(s) après contrôle de jeton.`,

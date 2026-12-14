@@ -12,20 +12,27 @@ export class ElectronicInvoiceValidationService {
   }
 
   validateIncomingOriginal(content: Buffer, contentType: string) {
-    if (contentType === 'application/pdf')
+    if (contentType === 'application/pdf') {
       return this.validateFacturXPdf(content);
+    }
+
     const xml = content.toString('utf8');
     const result = XMLValidator.validate(xml);
-    if (result !== true)
+
+    if (result !== true) {
       throw new BadRequestException(
         'La facture fournisseur XML est mal formée.',
       );
+    }
+
     const parsed = new XMLParser({ removeNSPrefix: true }).parse(xml) as {
       Invoice?: unknown;
     };
-    if (!parsed.Invoice)
+
+    if (!parsed.Invoice) {
       throw new BadRequestException(
         'La facture fournisseur XML ne contient pas de document UBL Invoice.',
       );
+    }
   }
 }

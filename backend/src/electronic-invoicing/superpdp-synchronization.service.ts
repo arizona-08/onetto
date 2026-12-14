@@ -20,30 +20,40 @@ export class SuperPdpSynchronizationService {
 
   @Cron('0 */15 * * * *', { timeZone: 'Europe/Paris' })
   async synchronizeOutgoingInvoices() {
-    if (this.isRunning) return;
+    if (this.isRunning) {
+      return;
+    }
+
     this.isRunning = true;
+
     try {
       const result = await this.b2b.syncPendingTransmissions();
       const reports = await this.b2b.reconcileContractPaymentReports();
       const incoming = await this.incoming.synchronizeAll();
+
       if (result.checked > 0) {
         this.logger.log(
           `Synchronisation SuperPDP : ${result.synchronized}/${result.checked} facture(s) mise(s) à jour.`,
         );
       }
+
       if (result.failed > 0) {
         this.logger.warn(
           `Synchronisation SuperPDP incomplète : ${result.failed} facture(s) à réessayer.`,
         );
       }
-      if (reports.failed > 0)
+
+      if (reports.failed > 0) {
         this.logger.warn(
           `Vérification des encaissements SuperPDP incomplète : ${reports.failed} déclaration(s) à réessayer.`,
         );
-      if (incoming.failed > 0)
+      }
+
+      if (incoming.failed > 0) {
         this.logger.warn(
           `Synchronisation des factures fournisseurs incomplète : ${incoming.failed} entreprise(s) à réessayer.`,
         );
+      }
     } catch (error) {
       this.logger.error(
         'La synchronisation SuperPDP a échoué.',
