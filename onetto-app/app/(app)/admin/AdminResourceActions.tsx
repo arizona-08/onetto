@@ -5,6 +5,7 @@ import { useAuthUser } from "@/app/components/context/AuthUserContext";
 
 export function AdminUserRowActions({
   user,
+  presentation = "inline",
 }: {
   user: {
     id: string;
@@ -15,6 +16,7 @@ export function AdminUserRowActions({
     bannedAt: string | null;
     closedAt?: string | null;
   };
+  presentation?: "inline" | "menu";
 }) {
   const { user: viewer } = useAuthUser();
   const name = `${user.firstname} ${user.lastname}`;
@@ -28,6 +30,9 @@ export function AdminUserRowActions({
     (user.appUserRole === "ADMIN" && viewer?.appUserRole === "SUPERADMIN");
   return (
     <AdminRowActions
+      presentation={presentation}
+      viewHref={presentation === "menu" ? `/admin/users/${user.id}` : undefined}
+      menuLabel={`Actions pour ${name}`}
       edit={
         user.closedAt || !canManage
           ? undefined

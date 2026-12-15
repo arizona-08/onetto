@@ -12,7 +12,7 @@ export default function AdminInviteUser() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+        className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 sm:w-auto"
       >
         <Plus className="h-4 w-4" aria-hidden="true" />
         Ajouter un utilisateur
