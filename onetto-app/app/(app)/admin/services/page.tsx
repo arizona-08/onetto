@@ -1,5 +1,6 @@
 import { apiServer } from "@/lib/api-server";
 import { AdminServiceRowActions } from "../AdminResourceActions";
+import { AdminMobileCard, AdminMobileCardField } from "../AdminMobileCard";
 import AdminListControls, {
   AdminSearchParams,
   getAdminListState,
@@ -35,8 +36,8 @@ export default async function AdminServicesPage({
   );
   if (!response.ok) return <p>Accès administrateur requis.</p>;
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-      <header className="border-b border-zinc-100 p-5">
+    <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface">
+      <header className="border-b border-ui-border p-4 sm:p-5">
         <h2 className="font-title text-lg font-semibold">
           Prestations ({response.data.pagination.total})
         </h2>
@@ -48,7 +49,22 @@ export default async function AdminServicesPage({
         placeholder="Prestation, catégorie ou entreprise"
         label="Prestations"
       />
-      <div className="overflow-x-auto">
+      {response.data.items.length === 0 && <p className="p-5 text-center text-sm text-ui-secondary">Aucune prestation trouvée.</p>}
+      <ul className="grid gap-3 p-3 sm:p-5 md:grid-cols-2 xl:hidden">
+        {response.data.items.map((service) => (
+          <AdminMobileCard
+            key={service.id}
+            title={service.name}
+            subtitle={service.company.name}
+            action={<AdminServiceRowActions service={service} presentation="menu" />}
+          >
+            <AdminMobileCardField label="Catégorie">{service.category}</AdminMobileCardField>
+            <AdminMobileCardField label="Prix unitaire">{service.unitPrice.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })} / {service.unit}</AdminMobileCardField>
+            <AdminMobileCardField label="TVA">{service.taxRate ?? 0} %</AdminMobileCardField>
+          </AdminMobileCard>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-50 text-zinc-500">
             <tr>
@@ -61,13 +77,6 @@ export default async function AdminServicesPage({
             </tr>
           </thead>
           <tbody>
-            {response.data.items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-5 text-center text-zinc-500">
-                  Aucune prestation trouvée.
-                </td>
-              </tr>
-            )}
             {response.data.items.map((service) => (
               <tr key={service.id} className="border-t border-zinc-100">
                 <td className="p-4">{service.company.name}</td>

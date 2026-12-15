@@ -23,6 +23,6 @@ export default function AdminPageHeader() {
         : "Administration");
 
   return (
-    <h1 className="font-title text-2xl font-semibold text-zinc-900">{title}</h1>
+    <h1 className="font-title text-xl font-semibold text-ui-text sm:text-2xl">{title}</h1>
   );
 }

@@ -53,21 +53,21 @@ export default async function AdminPage({
   ];
   return (
     <div className="space-y-6">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
         {metrics.map(([label, value]) => (
           <article
             key={String(label)}
-            className="rounded-2xl border border-zinc-200 bg-white p-5"
+            className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-3 sm:p-5"
           >
-            <p className="text-sm text-zinc-500">{label}</p>
-            <p className="mt-2 font-title text-3xl font-semibold text-zinc-900">
+            <p className="text-xs leading-4 text-ui-secondary sm:text-sm">{label}</p>
+            <p className="mt-2 font-title text-xl font-semibold text-ui-text sm:text-3xl">
               {value}
             </p>
           </article>
         ))}
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
         <h2 className="font-title text-lg font-semibold">Abonnements</h2>
         <div className="mt-4 flex flex-wrap gap-3">
           {dashboard.data.subscriptions.map((item) => (
@@ -81,7 +81,7 @@ export default async function AdminPage({
         </div>
       </section>
 
-      <section className="min-w-0 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-6">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="font-title text-lg font-semibold text-zinc-900">
@@ -148,7 +148,7 @@ async function RevenueDetails({ period }: { period: Period }) {
   return (
     <>
       <div className="mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="font-title text-3xl font-semibold text-zinc-900 sm:text-4xl">
+        <p className="min-w-0 break-words font-title text-2xl font-semibold text-zinc-900 sm:text-4xl">
           {new Intl.NumberFormat("fr-FR", {
             style: "currency",
             currency: revenue.data.currency,

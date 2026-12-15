@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { apiServer } from "@/lib/api-server";
+import { AdminMobileCard, AdminMobileCardField } from "../AdminMobileCard";
 import AdminListControls, {
   AdminSearchParams,
   getAdminListState,
@@ -30,6 +31,14 @@ type Payments = {
     totalPages: number;
   };
 };
+
+const paymentStatusLabels: Record<string, string> = {
+  PENDING: "En attente",
+  PAYMENT_IN_PROGRESS: "En cours",
+  SUCCESS: "Payé",
+  FAILED: "Échec",
+};
+
 export default async function AdminPaymentsPage({
   searchParams,
 }: {
@@ -42,8 +51,8 @@ export default async function AdminPaymentsPage({
   );
   if (!response.ok) return <p>Accès administrateur requis.</p>;
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-      <header className="border-b border-zinc-100 p-5">
+    <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface">
+      <header className="border-b border-ui-border p-4 sm:p-5">
         <h2 className="font-title text-lg font-semibold">
           Paiements ({response.data.pagination.total})
         </h2>
@@ -59,7 +68,22 @@ export default async function AdminPaymentsPage({
         placeholder="Référence, facture ou entreprise"
         label="Paiements"
       />
-      <div className="overflow-x-auto">
+      {response.data.items.length === 0 && <p className="p-5 text-center text-sm text-ui-secondary">Aucun paiement trouvé.</p>}
+      <ul className="grid gap-3 p-3 sm:p-5 md:grid-cols-2 xl:hidden">
+        {response.data.items.map((payment) => (
+          <AdminMobileCard
+            key={payment.id}
+            title={payment.invoice.documentNumber ?? "Facture"}
+            subtitle={<Link className="hover:text-primary" href={`/admin/companies/${payment.invoice.company.id}`}>{payment.invoice.company.name}</Link>}
+          >
+            <AdminMobileCardField label="Montant">{(payment.amountInCents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}</AdminMobileCardField>
+            <AdminMobileCardField label="Statut">{paymentStatusLabels[payment.status] ?? payment.status}</AdminMobileCardField>
+            <AdminMobileCardField label="Fournisseur">{payment.provider}</AdminMobileCardField>
+            <AdminMobileCardField label="Référence"><span className="font-mono font-normal">{payment.providerReference}</span></AdminMobileCardField>
+          </AdminMobileCard>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-50 text-zinc-500">
             <tr>
@@ -72,13 +96,6 @@ export default async function AdminPaymentsPage({
             </tr>
           </thead>
           <tbody>
-            {response.data.items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-5 text-center text-zinc-500">
-                  Aucun paiement trouvé.
-                </td>
-              </tr>
-            )}
             {response.data.items.map((payment) => (
               <tr key={payment.id} className="border-t border-zinc-100">
                 <td className="p-4">

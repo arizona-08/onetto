@@ -69,7 +69,7 @@ function EditDialog({
         event.preventDefault();
         if (!isSubmitting) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40 sm:p-6"
     >
       <h3 id={titleId} className="font-title text-lg font-semibold">
         {edit.title}
@@ -116,19 +116,19 @@ function EditDialog({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50"
+            className="w-full rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 sm:w-auto"
           >
             Annuler
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
           >
             {isSubmitting ? "Enregistrement…" : "Enregistrer"}
           </button>
@@ -144,6 +144,9 @@ export default function AdminRowActions({
   restore,
   presentation = "inline",
   viewHref,
+  viewLabel = "Voir le détail",
+  dangerLabel = "Désactiver",
+  restoreLabel = "Réactiver",
   menuLabel = "Actions",
 }: {
   edit?: Edit;
@@ -151,6 +154,9 @@ export default function AdminRowActions({
   restore?: Action;
   presentation?: "inline" | "menu";
   viewHref?: string;
+  viewLabel?: string;
+  dangerLabel?: string;
+  restoreLabel?: string;
   menuLabel?: string;
 }) {
   const router = useRouter();
@@ -231,7 +237,7 @@ export default function AdminRowActions({
 
   return (
     <div className="flex items-center justify-end gap-1">
-      {presentation === "menu" && (
+      {presentation === "menu" && (viewHref || edit || danger || restore) && (
         <details
           ref={menuRef}
           className="relative"
@@ -252,7 +258,7 @@ export default function AdminRowActions({
             {viewHref && (
               <Link href={viewHref} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">
                 <Eye aria-hidden="true" className="h-4 w-4" />
-                Voir le profil
+                {viewLabel}
               </Link>
             )}
             {edit && (
@@ -264,13 +270,13 @@ export default function AdminRowActions({
             {danger && (
               <button type="button" onClick={() => open("danger")} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-danger hover:bg-ui-danger-soft focus-visible:outline-2 focus-visible:outline-ui-danger">
                 <Trash2 aria-hidden="true" className="h-4 w-4" />
-                Désactiver
+                {dangerLabel}
               </button>
             )}
             {restore && (
               <button type="button" onClick={() => open("restore")} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">
                 <RotateCcw aria-hidden="true" className="h-4 w-4" />
-                Réactiver
+                {restoreLabel}
               </button>
             )}
           </div>

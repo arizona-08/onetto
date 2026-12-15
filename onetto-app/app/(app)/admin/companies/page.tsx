@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { apiServer } from "@/lib/api-server";
 import { AdminCompanyRowActions } from "../AdminResourceActions";
+import { AdminMobileCard, AdminMobileCardField } from "../AdminMobileCard";
 import AdminListControls, {
   AdminSearchParams,
   getAdminListState,
@@ -40,8 +41,8 @@ export default async function AdminCompaniesPage({
   if (!response.ok) return <p>Accès administrateur requis.</p>;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-      <header className="border-b border-zinc-100 p-5">
+    <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface">
+      <header className="border-b border-ui-border p-4 sm:p-5">
         <h2 className="font-title text-lg font-semibold">
           Entreprises ({response.data.pagination.total})
         </h2>
@@ -53,7 +54,23 @@ export default async function AdminCompaniesPage({
         placeholder="Entreprise, e-mail ou SIREN"
         label="Entreprises"
       />
-      <div className="overflow-x-auto">
+      {response.data.items.length === 0 && <p className="p-5 text-center text-sm text-ui-secondary">Aucune entreprise trouvée.</p>}
+      <ul className="grid gap-3 p-3 sm:p-5 md:grid-cols-2 xl:hidden">
+        {response.data.items.map((company) => (
+          <AdminMobileCard
+            key={company.id}
+            title={<Link className="hover:text-primary" href={`/admin/companies/${company.id}`}>{company.name}</Link>}
+            subtitle={company.email}
+            action={<AdminCompanyRowActions company={company} presentation="menu" />}
+          >
+            <AdminMobileCardField label="Statut">{company.status === "ACTIVE" ? "Active" : "Fermée"}</AdminMobileCardField>
+            <AdminMobileCardField label="Propriétaire">{company.owner.firstname} {company.owner.lastname}</AdminMobileCardField>
+            <AdminMobileCardField label="SIREN">{company.siren}</AdminMobileCardField>
+            <AdminMobileCardField label="Données">{company._count.clients} clients · {company._count.services} prestations · {company._count.documents} documents</AdminMobileCardField>
+          </AdminMobileCard>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-50 text-zinc-500">
             <tr>
@@ -66,13 +83,6 @@ export default async function AdminCompaniesPage({
             </tr>
           </thead>
           <tbody>
-            {response.data.items.length === 0 && (
-              <tr>
-                <td colSpan={6} className="p-5 text-center text-zinc-500">
-                  Aucune entreprise trouvée.
-                </td>
-              </tr>
-            )}
             {response.data.items.map((company) => (
               <tr key={company.id} className="border-t border-zinc-100">
                 <td className="p-4 font-medium">
