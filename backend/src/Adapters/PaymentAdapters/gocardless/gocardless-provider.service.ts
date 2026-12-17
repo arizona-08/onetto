@@ -19,6 +19,10 @@ import { GoCardlessOAuthService } from './gocardless-oauth.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanAccessService } from 'src/plan-access/plan-access.service';
 import { randomBytes } from 'crypto';
+import {
+  buildPrefilledCustomer,
+  customerDetailsFromDocument,
+} from './gocardless-customer-prefill';
 
 const supportedOpenBankingSchemes = new Set([
   'faster_payments',
@@ -40,20 +44,6 @@ export class GoCardlessProviderService
     private readonly prismaService: PrismaService,
     private readonly planAccessService: PlanAccessService,
   ) {}
-
-  private buildPrefilledCustomer(customer: CreatePaymentLinkInput['customer']) {
-    return {
-      email: customer.email,
-      ...(customer.firstName ? { given_name: customer.firstName } : {}),
-      ...(customer.lastName ? { family_name: customer.lastName } : {}),
-      ...(customer.addressLine1
-        ? { address_line1: customer.addressLine1 }
-        : {}),
-      ...(customer.city ? { city: customer.city } : {}),
-      ...(customer.postalCode ? { postal_code: customer.postalCode } : {}),
-      ...(customer.countryCode ? { country_code: customer.countryCode } : {}),
-    };
-  }
 
   async createBillingRequest(
     mode: 'ONE_TIME' | 'INSTALMENTS',
@@ -278,7 +268,7 @@ export class GoCardlessProviderService
     const billingRequestFlow = await client.billingRequestFlows.create({
       redirect_uri: redirectUri,
       exit_uri: redirectUri,
-      prefilled_customer: this.buildPrefilledCustomer(input.customer),
+      prefilled_customer: buildPrefilledCustomer(input.customer),
       links: {
         billing_request: billingRequestId,
       },
@@ -367,6 +357,7 @@ export class GoCardlessProviderService
                 sentAt: true,
                 companyId: true,
                 clientEmail: true,
+                clientType: true,
                 clientName: true,
                 clientAddress: true,
                 clientCity: true,
@@ -455,9 +446,9 @@ export class GoCardlessProviderService
             {
               redirect_uri: redirectUri,
               exit_uri: redirectUri,
-              prefilled_customer: this.buildPrefilledCustomer({
+              prefilled_customer: buildPrefilledCustomer({
                 email: invoice.clientEmail,
-                ...this.customerFromInvoice(invoice),
+                ...customerDetailsFromDocument(invoice),
               }),
               links: { billing_request: link.providerReference },
             },
@@ -542,7 +533,7 @@ export class GoCardlessProviderService
             this.configService.get<string>('GOCARDLESS_REDIRECT_URI') || '',
           exit_uri:
             this.configService.get<string>('GOCARDLESS_REDIRECT_URI') || '',
-          prefilled_customer: this.buildPrefilledCustomer(input.customer),
+          prefilled_customer: buildPrefilledCustomer(input.customer),
           links: {
             billing_request: billingRequestId,
           },
@@ -792,9 +783,9 @@ export class GoCardlessProviderService
           {
             redirect_uri: redirectUri,
             exit_uri: redirectUri,
-            prefilled_customer: this.buildPrefilledCustomer({
+            prefilled_customer: buildPrefilledCustomer({
               email: invoice.clientEmail,
-              ...this.customerFromInvoice(invoice),
+              ...customerDetailsFromDocument(invoice),
             }),
             links: { billing_request: link.providerReference },
           },
@@ -825,30 +816,6 @@ export class GoCardlessProviderService
       },
       { timeout: 30000 },
     );
-  }
-
-  private customerFromInvoice(invoice: {
-    clientName: string;
-    clientAddress: string;
-    clientCity: string;
-    clientPostalCode: string;
-    clientCountry: string;
-  }) {
-    const parts = invoice.clientName.trim().split(/\s+/);
-    const country = invoice.clientCountry.trim().toUpperCase();
-    return {
-      firstName: parts[0] || undefined,
-      lastName: parts.slice(1).join(' ') || undefined,
-      addressLine1: invoice.clientAddress || undefined,
-      city: invoice.clientCity || undefined,
-      postalCode: invoice.clientPostalCode || undefined,
-      countryCode:
-        country === 'FRANCE'
-          ? 'FR'
-          : /^[A-Z]{2}$/.test(country)
-            ? country
-            : undefined,
-    };
   }
 
   async createRecurringPaymentLink(

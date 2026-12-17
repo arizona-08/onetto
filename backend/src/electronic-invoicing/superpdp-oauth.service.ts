@@ -208,7 +208,7 @@ export class SuperPdpOAuthService {
           update: {
             environment: this.getEnvironment(),
             status: 'VERIFYING',
-            providerCompanyId: null,
+            // Retain the verified profile until the new OAuth grant is checked.
             metadata: Prisma.DbNull,
             accessTokenEncrypted: this.tokenCryptoService.encrypt(
               token.access_token!,
@@ -482,6 +482,7 @@ export class SuperPdpOAuthService {
           accessTokenEncrypted: true,
           superPdpSandboxCompanyNumber: true,
           environment: true,
+          providerCompanyId: true,
         },
       });
 
@@ -541,6 +542,7 @@ export class SuperPdpOAuthService {
           accessTokenEncrypted: connection.accessTokenEncrypted,
           superPdpSandboxCompanyNumber: connection.superPdpSandboxCompanyNumber,
           environment: connection.environment,
+          providerCompanyId: connection.providerCompanyId,
         },
         data: {
           status: 'ACTIVE',
@@ -572,7 +574,10 @@ export class SuperPdpOAuthService {
         status: true,
         siren: true,
         electronicInvoicingConnection: {
-          select: { superPdpSandboxCompanyNumber: true },
+          select: {
+            superPdpSandboxCompanyNumber: true,
+            providerCompanyId: true,
+          },
         },
       },
     });
@@ -594,6 +599,17 @@ export class SuperPdpOAuthService {
     ) {
       throw new BadRequestException(
         `Le compte SuperPDP connecté ne correspond pas à l’entreprise attendue (${expected.scheme} : ${expected.number}). Reconnectez la bonne entreprise.`,
+      );
+    }
+
+    const previousProviderCompanyId =
+      company.electronicInvoicingConnection?.providerCompanyId;
+    if (
+      previousProviderCompanyId &&
+      previousProviderCompanyId !== String(profile.id)
+    ) {
+      throw new BadRequestException(
+        `Le profil SuperPDP a changé (${previousProviderCompanyId} → ${profile.id}). La connexion a été bloquée pour éviter de rattacher les factures à un autre compte. Contactez le support si ce changement est légitime.`,
       );
     }
   }

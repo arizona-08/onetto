@@ -28,6 +28,7 @@ import { SuperPdpB2bService } from 'src/electronic-invoicing/superpdp-b2b.servic
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { S3StorageService } from 'src/storage/s3-storage.service';
 import { GoCardlessProviderService } from 'src/Adapters/PaymentAdapters/gocardless/gocardless-provider.service';
+import { customerDetailsFromDocument } from 'src/Adapters/PaymentAdapters/gocardless/gocardless-customer-prefill';
 import { buildContractStages } from './contract-payment-plan';
 import type { DepositPlanDto } from './dtos/create-document.dto';
 import { assertValidDocumentLines } from './document-line-validation';
@@ -3073,6 +3074,7 @@ export class DocumentService {
       documentNumber: string | null;
       totalPrice: number;
       clientName: string;
+      clientType: $Enums.ElectronicInvoiceClientType | null;
       clientEmail: string;
       clientAddress: string;
       clientCity: string;
@@ -3116,7 +3118,7 @@ export class DocumentService {
       companyId: company.id,
       customer: {
         email: document.clientEmail,
-        ...this.toGoCardlessCustomerDetails(document),
+        ...customerDetailsFromDocument(document),
       },
     };
 
@@ -3128,32 +3130,6 @@ export class DocumentService {
 
     const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:3000';
     return `${frontendUrl}/payment?token=${paymentAccessToken}`;
-  }
-
-  private toGoCardlessCustomerDetails(document: {
-    clientName: string;
-    clientAddress: string;
-    clientCity: string;
-    clientPostalCode: string;
-    clientCountry: string;
-  }): Omit<CreatePaymentLinkInput['customer'], 'email'> {
-    const nameParts = document.clientName.trim().split(/\s+/);
-    const country = document.clientCountry.trim().toUpperCase();
-    const countryCode =
-      country === 'FRANCE'
-        ? 'FR'
-        : /^[A-Z]{2}$/.test(country)
-          ? country
-          : undefined;
-
-    return {
-      firstName: nameParts[0] || undefined,
-      lastName: nameParts.slice(1).join(' ') || undefined,
-      addressLine1: document.clientAddress || undefined,
-      city: document.clientCity || undefined,
-      postalCode: document.clientPostalCode || undefined,
-      countryCode,
-    };
   }
 
   async getPublicPaymentByToken(accessToken: string) {

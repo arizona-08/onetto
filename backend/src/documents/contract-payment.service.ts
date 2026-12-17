@@ -2,6 +2,10 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { GoCardlessOAuthService } from 'src/Adapters/PaymentAdapters/gocardless/gocardless-oauth.service';
+import {
+  buildPrefilledCustomer,
+  customerDetailsFromDocument,
+} from 'src/Adapters/PaymentAdapters/gocardless/gocardless-customer-prefill';
 import type { User } from 'src/types/extended-request.types';
 import { buildContractInvoiceLines } from './contract-invoice-lines';
 import {
@@ -1031,6 +1035,7 @@ export class ContractPaymentService {
               select: {
                 companyId: true,
                 clientName: true,
+                clientType: true,
                 clientEmail: true,
                 clientAddress: true,
                 clientCity: true,
@@ -1219,23 +1224,14 @@ export class ContractPaymentService {
 
         const redirectUri =
           this.config.get<string>('GOCARDLESS_REDIRECT_URI') || '';
-        const parts = plan.estimate.clientName.trim().split(/\s+/);
-        const country = plan.estimate.clientCountry.trim().toUpperCase();
         const flow = await client.billingRequestFlows.create(
           {
             redirect_uri: redirectUri,
             exit_uri: redirectUri,
-            prefilled_customer: {
+            prefilled_customer: buildPrefilledCustomer({
               email: plan.estimate.clientEmail,
-              given_name: parts[0],
-              family_name: parts.slice(1).join(' ') || undefined,
-              address_line1: plan.estimate.clientAddress,
-              city: plan.estimate.clientCity,
-              postal_code: plan.estimate.clientPostalCode,
-              country_code: ['FRANCE', 'FRA', 'FR'].includes(country)
-                ? 'FR'
-                : country,
-            },
+              ...customerDetailsFromDocument(plan.estimate),
+            }),
             links: { billing_request: billingRequestId },
           },
           `contract-flow-${plan.id}-${plan.providerFlowId ?? 'initial'}`,
