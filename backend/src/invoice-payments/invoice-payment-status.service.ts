@@ -27,15 +27,26 @@ export class InvoicePaymentStatusService {
         await this.sendPaymentReceipt(invoiceId);
         await this.sendInvoicePaidConfirmation(invoiceId);
         await this.notifyPayment(
-          invoiceId, 'PAYMENT_SUCCEEDED', 'Règlement reçu',
-          'Le prélèvement de la facture a été confirmé.', `contract:${paymentId}:success`,
+          invoiceId,
+          'PAYMENT_SUCCEEDED',
+          'Règlement reçu',
+          'Le prélèvement de la facture a été confirmé.',
+          `contract:${paymentId}:success`,
         );
       }
-      await this.superPdpEreportingService.syncCollectedPaymentsForInvoice(invoiceId);
+
+      await this.superPdpEreportingService.syncCollectedPaymentsForInvoice(
+        invoiceId,
+      );
       await this.superPdpB2bService.reportContractStagePayment(invoiceId);
-    } else if ((status === 'FAILED' || status === 'CANCELLED') && previousStatus !== status) {
+    } else if (
+      (status === 'FAILED' || status === 'CANCELLED') &&
+      previousStatus !== status
+    ) {
       await this.notifyPayment(
-        invoiceId, 'PAYMENT_FAILED', 'Prélèvement échoué',
+        invoiceId,
+        'PAYMENT_FAILED',
+        'Prélèvement échoué',
         previousStatus === 'SUCCESS'
           ? 'Un prélèvement précédemment confirmé a échoué tardivement. Vérifiez les déclarations de paiement.'
           : 'Le prélèvement de la facture a échoué.',
@@ -116,32 +127,42 @@ export class InvoicePaymentStatusService {
   ): Promise<void> {
     let justPaid = false;
     let synchronized = false;
+
     for (let attempt = 0; attempt < 3; attempt++) {
       const document = await this.prismaService.document.findUnique({
         where: { id: invoiceId },
         select: { id: true, invoiceStatus: true },
       });
-      if (!document || document.invoiceStatus === 'PAID_MANUALLY') return;
+
+      if (!document || document.invoiceStatus === 'PAID_MANUALLY') {
+        return;
+      }
+
       const nextStatus = await this.getInvoiceStatus(document.id);
+
       if (nextStatus === document.invoiceStatus) {
         synchronized = true;
         break;
       }
+
       const changed = await this.prismaService.document.updateMany({
         where: { id: document.id, invoiceStatus: document.invoiceStatus },
         data: { invoiceStatus: nextStatus },
       });
+
       if (changed.count === 1) {
         justPaid = nextStatus === 'PAID';
         synchronized = true;
         break;
       }
     }
+
     if (!synchronized) {
       throw new Error(
         `Impossible de synchroniser le statut de la facture ${invoiceId}.`,
       );
     }
+
     if (paidInstalmentAmountInCents !== undefined) {
       await this.sendPaymentReceipt(
         invoiceId,
@@ -151,9 +172,11 @@ export class InvoicePaymentStatusService {
         invoiceId,
       );
     }
+
     if (justPaid) {
       await this.sendInvoicePaidConfirmation(invoiceId);
     }
+
     if (paidInstalmentAmountInCents !== undefined && paidInstalmentId) {
       await this.notifyPayment(
         invoiceId,
@@ -181,7 +204,11 @@ export class InvoicePaymentStatusService {
       where: { id: payByBankPaymentId },
       select: { invoiceId: true, amountInCents: true },
     });
-    if (!payment) return;
+
+    if (!payment) {
+      return;
+    }
+
     await this.sendPaymentSubmitted(
       payment.invoiceId,
       payment.amountInCents / 100,
@@ -438,7 +465,9 @@ export class InvoicePaymentStatusService {
             kind: true,
             sequence: true,
             percentage: true,
-            plan: { select: { estimate: { select: { documentNumber: true } } } },
+            plan: {
+              select: { estimate: { select: { documentNumber: true } } },
+            },
           },
         },
         invoiceInstalmentPlan: {
@@ -452,23 +481,39 @@ export class InvoicePaymentStatusService {
         },
       },
     });
-    if (!document) return;
+
+    if (!document) {
+      return;
+    }
+
     if (type === 'PAYMENT_SUCCEEDED') {
-      const formatAmount = (amount: number) => amount.toLocaleString('fr-FR', {
-        style: 'currency', currency: 'EUR',
-      });
+      const formatAmount = (amount: number) =>
+        amount.toLocaleString('fr-FR', {
+          style: 'currency',
+          currency: 'EUR',
+        });
       const stage = document.contractStageInvoice;
       const instalmentPlan = document.invoiceInstalmentPlan;
       const instalment = instalmentPlan?.invoicePaymentInstalments[0];
+
       if (stage) {
-        const label = stage.kind === 'DEPOSIT' ? `de l’acompte n° ${stage.sequence} (${stage.percentage} %)` : 'du solde';
-        title = stage.kind === 'DEPOSIT' ? `Acompte n° ${stage.sequence} réglé` : 'Solde réglé';
+        const label =
+          stage.kind === 'DEPOSIT'
+            ? `de l’acompte n° ${stage.sequence} (${stage.percentage} %)`
+            : 'du solde';
+        title =
+          stage.kind === 'DEPOSIT'
+            ? `Acompte n° ${stage.sequence} réglé`
+            : 'Solde réglé';
         message = `Le règlement ${label} de ${formatAmount(document.totalPrice)} a été confirmé pour la facture ${document.documentNumber}, relative au devis ${stage.plan.estimate.documentNumber}.`;
       } else if (instalmentPlan && instalment) {
         const total = instalmentPlan._count.invoicePaymentInstalments;
         title = `Échéance n° ${instalment.instalmentNumber}/${total} réglée`;
         message = `Le règlement de l’échéance n° ${instalment.instalmentNumber} sur ${total}, d’un montant de ${formatAmount(instalment.amountInCents / 100)}, a été confirmé pour la facture ${document.documentNumber}.`;
-        if (document.invoiceStatus === 'PAID') message += ' La facture est désormais intégralement réglée.';
+
+        if (document.invoiceStatus === 'PAID') {
+          message += ' La facture est désormais intégralement réglée.';
+        }
       } else if (instalmentPlan) {
         title = 'Facture intégralement réglée';
         message = `Toutes les échéances de la facture ${document.documentNumber} ont été réglées, pour un total de ${formatAmount(document.totalPrice)}.`;
@@ -479,6 +524,7 @@ export class InvoicePaymentStatusService {
     } else {
       message = `${message} (${document.documentNumber})`;
     }
+
     await this.notifications.notifyCompany({
       companyId: document.companyId,
       type,

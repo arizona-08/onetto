@@ -19,6 +19,10 @@ import { GoCardlessOAuthService } from './gocardless-oauth.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PlanAccessService } from 'src/plan-access/plan-access.service';
 import { randomBytes } from 'crypto';
+import {
+  buildPrefilledCustomer,
+  customerDetailsFromDocument,
+} from './gocardless-customer-prefill';
 
 const supportedOpenBankingSchemes = new Set([
   'faster_payments',
@@ -40,20 +44,6 @@ export class GoCardlessProviderService
     private readonly prismaService: PrismaService,
     private readonly planAccessService: PlanAccessService,
   ) {}
-
-  private buildPrefilledCustomer(customer: CreatePaymentLinkInput['customer']) {
-    return {
-      email: customer.email,
-      ...(customer.firstName ? { given_name: customer.firstName } : {}),
-      ...(customer.lastName ? { family_name: customer.lastName } : {}),
-      ...(customer.addressLine1
-        ? { address_line1: customer.addressLine1 }
-        : {}),
-      ...(customer.city ? { city: customer.city } : {}),
-      ...(customer.postalCode ? { postal_code: customer.postalCode } : {}),
-      ...(customer.countryCode ? { country_code: customer.countryCode } : {}),
-    };
-  }
 
   async createBillingRequest(
     mode: 'ONE_TIME' | 'INSTALMENTS',
@@ -173,7 +163,10 @@ export class GoCardlessProviderService
     const details = Array.isArray(source.errors)
       ? source.errors
           .map((item) => {
-            if (!item || typeof item !== 'object') return null;
+            if (!item || typeof item !== 'object') {
+              return null;
+            }
+
             const detail = item as {
               field?: unknown;
               message?: unknown;
@@ -185,7 +178,11 @@ export class GoCardlessProviderService
                 : typeof detail.reason === 'string'
                   ? detail.reason
                   : null;
-            if (!message) return null;
+
+            if (!message) {
+              return null;
+            }
+
             return typeof detail.field === 'string'
               ? `${detail.field}: ${message}`
               : message;
@@ -271,7 +268,7 @@ export class GoCardlessProviderService
     const billingRequestFlow = await client.billingRequestFlows.create({
       redirect_uri: redirectUri,
       exit_uri: redirectUri,
-      prefilled_customer: this.buildPrefilledCustomer(input.customer),
+      prefilled_customer: buildPrefilledCustomer(input.customer),
       links: {
         billing_request: billingRequestId,
       },
@@ -280,6 +277,7 @@ export class GoCardlessProviderService
     console.log('Billing Request Flow:', billingRequestFlow);
 
     const flowExpiry = new Date(billingRequestFlow.expires_at ?? '');
+
     if (
       !billingRequestFlow.id ||
       !billingRequestFlow.authorisation_url ||
@@ -344,8 +342,11 @@ export class GoCardlessProviderService
         const rows = await prisma.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM "InvoicePublicAccess" WHERE "invoiceId" = ${invoiceId} FOR UPDATE
       `;
-        if (!rows.length)
+
+        if (!rows.length) {
           throw new BadRequestException('Lien de paiement introuvable.');
+        }
+
         const access = await prisma.invoicePublicAccess.findUnique({
           where: { invoiceId },
           include: {
@@ -356,6 +357,7 @@ export class GoCardlessProviderService
                 sentAt: true,
                 companyId: true,
                 clientEmail: true,
+                clientType: true,
                 clientName: true,
                 clientAddress: true,
                 clientCity: true,
@@ -373,6 +375,7 @@ export class GoCardlessProviderService
             },
           },
         });
+
         if (
           !access ||
           (options.accessToken && access.accessToken !== options.accessToken) ||
@@ -382,12 +385,14 @@ export class GoCardlessProviderService
             'Ce lien de paiement est invalide ou expiré.',
           );
         }
+
         const { invoice, invoicePaymentLink: link } = access;
         const unavailable = (message: string) => ({
           url: null,
           accessToken: access.accessToken,
           message,
         });
+
         if (
           invoice.type !== 'INVOICE' ||
           !invoice.sentAt ||
@@ -400,6 +405,7 @@ export class GoCardlessProviderService
             'Cette facture ne peut plus être réglée depuis ce lien.',
           );
         }
+
         if (
           link.payByBankPayments.some(
             (payment) =>
@@ -420,12 +426,15 @@ export class GoCardlessProviderService
         const request = await client.billingRequests.find(
           link.providerReference,
         );
+
         if (request.status !== 'pending') {
           return unavailable(
             'La demande de paiement GoCardless n’est plus disponible.',
           );
         }
+
         let url = link.url;
+
         if (
           !link.providerFlowExpiresAt ||
           link.providerFlowExpiresAt <= new Date() ||
@@ -437,15 +446,16 @@ export class GoCardlessProviderService
             {
               redirect_uri: redirectUri,
               exit_uri: redirectUri,
-              prefilled_customer: this.buildPrefilledCustomer({
+              prefilled_customer: buildPrefilledCustomer({
                 email: invoice.clientEmail,
-                ...this.customerFromInvoice(invoice),
+                ...customerDetailsFromDocument(invoice),
               }),
               links: { billing_request: link.providerReference },
             },
             `one-time-flow-${link.id}-${link.providerFlowId ?? 'initial'}`,
           );
           const expiry = new Date(flow.expires_at ?? '');
+
           if (
             !flow.id ||
             !flow.authorisation_url ||
@@ -456,6 +466,7 @@ export class GoCardlessProviderService
               'GoCardless n’a pas fourni de nouveau lien valide.',
             );
           }
+
           url = flow.authorisation_url;
           await prisma.invoicePaymentLink.update({
             where: { id: link.id },
@@ -466,11 +477,13 @@ export class GoCardlessProviderService
             },
           });
         }
+
         // Keep an existing valid Onetto link usable when merely resending its email.
         const accessToken =
           options.renewPublicAccess && access.expiresAt <= new Date()
             ? randomBytes(32).toString('hex')
             : access.accessToken;
+
         if (options.renewPublicAccess) {
           await prisma.invoicePublicAccess.update({
             where: { id: access.id },
@@ -480,6 +493,7 @@ export class GoCardlessProviderService
             },
           });
         }
+
         return { url, accessToken };
       },
       { timeout: 30000 },
@@ -519,7 +533,7 @@ export class GoCardlessProviderService
             this.configService.get<string>('GOCARDLESS_REDIRECT_URI') || '',
           exit_uri:
             this.configService.get<string>('GOCARDLESS_REDIRECT_URI') || '',
-          prefilled_customer: this.buildPrefilledCustomer(input.customer),
+          prefilled_customer: buildPrefilledCustomer(input.customer),
           links: {
             billing_request: billingRequestId,
           },
@@ -529,6 +543,7 @@ export class GoCardlessProviderService
       const flowExpiry = new Date(
         createdBillingRequestFlow.expires_at as string,
       );
+
       if (
         !createdBillingRequestFlow.id ||
         !createdBillingRequestFlow.authorisation_url ||
@@ -575,6 +590,7 @@ export class GoCardlessProviderService
       if (error instanceof BadRequestException) {
         throw error;
       }
+
       console.error(
         "Une erreur est survenue lors d'un création de paiement avec plusieurs échéances",
         error,
@@ -603,9 +619,11 @@ export class GoCardlessProviderService
         WHERE "invoiceId" = ${invoiceId}
         FOR UPDATE
       `;
+
         if (!rows.length) {
           throw new BadRequestException('Ce lien de paiement est introuvable.');
         }
+
         const access = await prisma.invoicePublicAccess.findUnique({
           where: { invoiceId },
           include: {
@@ -624,6 +642,7 @@ export class GoCardlessProviderService
             },
           },
         });
+
         if (
           !access ||
           access.accessToken !== accessToken ||
@@ -635,8 +654,10 @@ export class GoCardlessProviderService
             'Ce lien de paiement est invalide ou expiré.',
           );
         }
+
         const { invoicePaymentLink: link, invoice } = access;
         const plan = invoice.invoiceInstalmentPlan;
+
         if (
           !plan ||
           link.provider !== 'GOCARDLESS' ||
@@ -644,11 +665,14 @@ export class GoCardlessProviderService
         ) {
           return { url: null };
         }
+
         const initialAuthorisation =
           link.providerReference === plan.providerReference;
+
         if (initialAuthorisation && plan.authorizationFailureReason) {
           return { url: null, message: plan.authorizationFailureReason };
         }
+
         if (
           (initialAuthorisation &&
             (plan.providerMandateId || plan.providerScheduledId)) ||
@@ -659,6 +683,7 @@ export class GoCardlessProviderService
             message: 'Le mandat de cette facture a déjà été autorisé.',
           };
         }
+
         if (initialAuthorisation && new Date() >= plan.authorizationDeadline) {
           return {
             url: null,
@@ -666,6 +691,7 @@ export class GoCardlessProviderService
               'Les dates de prélèvement prévues ne permettent plus d’autoriser ce mandat. Contactez l’entreprise pour convenir d’un nouvel échéancier.',
           };
         }
+
         if (
           !initialAuthorisation &&
           !plan.invoicePaymentInstalments.some((instalment) =>
@@ -677,6 +703,7 @@ export class GoCardlessProviderService
             message: 'Aucune nouvelle autorisation de mandat n’est nécessaire.',
           };
         }
+
         if (link.linkStatus !== 'VALID') {
           return {
             url: null,
@@ -689,6 +716,7 @@ export class GoCardlessProviderService
           invoice.companyId,
         );
         let billingRequest: { status?: string };
+
         try {
           billingRequest = await client.billingRequests.find(
             link.providerReference,
@@ -698,6 +726,7 @@ export class GoCardlessProviderService
             statusCode?: number;
             response?: { statusCode?: number };
           };
+
           if (
             providerError.statusCode === 404 ||
             providerError.response?.statusCode === 404
@@ -708,8 +737,10 @@ export class GoCardlessProviderService
                 'Cette demande d’autorisation n’existe plus chez GoCardless. Contactez l’entreprise pour recevoir un nouveau lien.',
             };
           }
+
           throw error;
         }
+
         if (
           billingRequest.status === 'fulfilled' ||
           billingRequest.status === 'fulfilling' ||
@@ -721,6 +752,7 @@ export class GoCardlessProviderService
               'Le mandat a déjà été autorisé et son traitement est en cours.',
           };
         }
+
         if (billingRequest.status === 'cancelled') {
           return {
             url: null,
@@ -728,6 +760,7 @@ export class GoCardlessProviderService
               'Cette demande d’autorisation a été annulée. Contactez l’entreprise pour recevoir un nouveau lien.',
           };
         }
+
         if (billingRequest.status !== 'pending') {
           return {
             url: null,
@@ -735,6 +768,7 @@ export class GoCardlessProviderService
               'Cette demande d’autorisation n’est pas disponible. Contactez l’entreprise.',
           };
         }
+
         if (
           link.providerFlowExpiresAt &&
           link.providerFlowExpiresAt > new Date() &&
@@ -749,15 +783,16 @@ export class GoCardlessProviderService
           {
             redirect_uri: redirectUri,
             exit_uri: redirectUri,
-            prefilled_customer: this.buildPrefilledCustomer({
+            prefilled_customer: buildPrefilledCustomer({
               email: invoice.clientEmail,
-              ...this.customerFromInvoice(invoice),
+              ...customerDetailsFromDocument(invoice),
             }),
             links: { billing_request: link.providerReference },
           },
           `instalment-flow-${link.id}-${link.providerFlowId ?? 'initial'}`,
         );
         const expiry = new Date(flow.expires_at ?? '');
+
         if (
           !flow.authorisation_url ||
           !flow.id ||
@@ -768,6 +803,7 @@ export class GoCardlessProviderService
             'GoCardless n’a pas fourni de lien d’autorisation valide.',
           );
         }
+
         await prisma.invoicePaymentLink.update({
           where: { id: link.id },
           data: {
@@ -780,30 +816,6 @@ export class GoCardlessProviderService
       },
       { timeout: 30000 },
     );
-  }
-
-  private customerFromInvoice(invoice: {
-    clientName: string;
-    clientAddress: string;
-    clientCity: string;
-    clientPostalCode: string;
-    clientCountry: string;
-  }) {
-    const parts = invoice.clientName.trim().split(/\s+/);
-    const country = invoice.clientCountry.trim().toUpperCase();
-    return {
-      firstName: parts[0] || undefined,
-      lastName: parts.slice(1).join(' ') || undefined,
-      addressLine1: invoice.clientAddress || undefined,
-      city: invoice.clientCity || undefined,
-      postalCode: invoice.clientPostalCode || undefined,
-      countryCode:
-        country === 'FRANCE'
-          ? 'FR'
-          : /^[A-Z]{2}$/.test(country)
-            ? country
-            : undefined,
-    };
   }
 
   async createRecurringPaymentLink(

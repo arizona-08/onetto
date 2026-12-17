@@ -16,6 +16,7 @@ describe('GoCardless one-time payment flow', () => {
       sentAt: new Date('2026-01-01'),
       companyId: 'company-1',
       clientEmail: 'client@example.test',
+      clientType: 'INDIVIDUAL' as 'INDIVIDUAL' | 'BUSINESS',
       clientName: 'Ada Client',
       clientAddress: '1 rue Test',
       clientCity: 'Paris',
@@ -58,6 +59,8 @@ describe('GoCardless one-time payment flow', () => {
     access.accessToken = 'old-token';
     access.expiresAt = new Date('2099-12-31');
     access.invoice.invoiceStatus = 'PENDING';
+    access.invoice.clientType = 'INDIVIDUAL';
+    access.invoice.clientName = 'Ada Client';
     access.invoicePaymentLink.url = 'https://pay.example/old';
     access.invoicePaymentLink.providerFlowId = 'BRF1';
     access.invoicePaymentLink.providerFlowExpiresAt = new Date('2020-01-01');
@@ -116,6 +119,28 @@ describe('GoCardless one-time payment flow', () => {
       'one-time-flow-link-1-BRF1',
     );
     expect(prisma.invoicePaymentLink.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('préremplit une entreprise lors du renouvellement du flow', async () => {
+    access.invoice.clientType = 'BUSINESS';
+    access.invoice.clientName = 'Tricatel SARL';
+
+    await service.getCurrentOneTimeFlow('invoice-1', {
+      renewPublicAccess: true,
+    });
+
+    expect(client.billingRequestFlows.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prefilled_customer: expect.objectContaining({
+          company_name: 'Tricatel SARL',
+        }),
+      }),
+      expect.any(String),
+    );
+    const prefill =
+      client.billingRequestFlows.create.mock.calls[0][0].prefilled_customer;
+    expect(prefill).not.toHaveProperty('given_name');
+    expect(prefill).not.toHaveProperty('family_name');
   });
 
   it('ne crée rien lorsqu’un paiement est déjà engagé', async () => {

@@ -20,6 +20,7 @@ export class SuperPdpDirectoryService {
 
   async searchCompanies(query: string) {
     const normalizedQuery = query.trim();
+
     if (normalizedQuery.length < 2) {
       throw new BadRequestException(
         'Saisissez au moins deux caractères pour rechercher une entreprise.',
@@ -28,6 +29,7 @@ export class SuperPdpDirectoryService {
 
     const url = new URL(`${this.baseUrl}/companies`);
     url.searchParams.set('limit', '20');
+
     if (/^\d{9}$/.test(normalizedQuery)) {
       url.searchParams.set('number', normalizedQuery);
     } else {
@@ -41,6 +43,7 @@ export class SuperPdpDirectoryService {
     if (!/^\d{9}$/.test(siren)) {
       throw new BadRequestException('Le SIREN doit comporter 9 chiffres.');
     }
+
     const url = new URL(`${this.baseUrl}/entries`);
     url.searchParams.set('number', siren);
     return this.fetchJson<{
@@ -55,7 +58,11 @@ export class SuperPdpDirectoryService {
   private async fetchJson<T>(url: URL): Promise<T> {
     try {
       const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       return (await response.json()) as T;
     } catch {
       throw new BadGatewayException(

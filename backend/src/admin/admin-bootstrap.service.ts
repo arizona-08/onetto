@@ -35,6 +35,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
           `Le compte ${email} existe déjà. Son rôle doit être vérifié manuellement.`,
         );
       }
+
       return;
     }
 

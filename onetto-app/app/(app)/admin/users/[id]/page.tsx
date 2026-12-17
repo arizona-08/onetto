@@ -63,12 +63,12 @@ export default async function AdminUserPage({
   };
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
         <p className="text-sm text-primary">{user.accountType}</p>
-        <h2 className="font-title text-2xl font-semibold">
+        <h2 className="break-words font-title text-xl font-semibold sm:text-2xl">
           {user.firstname} {user.lastname}
         </h2>
-        <p className="text-zinc-600">{user.email}</p>
+        <p className="text-sm text-zinc-600 [overflow-wrap:anywhere]">{user.email}</p>
         {user.bannedAt && (
           <p className="mt-2 text-sm font-medium text-red-700">Compte banni</p>
         )}
@@ -80,7 +80,7 @@ export default async function AdminUserPage({
         accountType={user.accountType}
         subscription={user.subscription}
       />
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
         <h3 className="font-semibold">Entreprises possédées</h3>
         <AdminListControls
           path={`/admin/users/${id}`}
@@ -96,9 +96,9 @@ export default async function AdminUserPage({
           {ownedCompanies.slice((page - 1) * 10, page * 10).map((company) => (
             <li
               key={company.id}
-              className="flex items-center justify-between gap-2"
+              className="flex min-w-0 items-center justify-between gap-2 rounded-ui-card border border-ui-border p-3"
             >
-              <span>
+              <span className="min-w-0 break-words">
                 <Link
                   className="text-primary hover:underline"
                   href={`/admin/companies/${company.id}`}
@@ -107,7 +107,7 @@ export default async function AdminUserPage({
                 </Link>{" "}
                 · {company.status}
               </span>
-              <AdminCompanyRowActions company={company} />
+              <AdminCompanyRowActions company={company} presentation="menu" />
             </li>
           ))}
         </ul>

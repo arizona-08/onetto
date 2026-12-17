@@ -36,7 +36,10 @@ export class ArchiveListService {
       },
       select: { id: true },
     });
-    if (!company) throw new UnauthorizedException('Accès non autorisé.');
+
+    if (!company) {
+      throw new UnauthorizedException('Accès non autorisé.');
+    }
 
     const query = listQuery(search);
     const issuedWhere: Prisma.DocumentWhereInput = {

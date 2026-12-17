@@ -43,13 +43,17 @@ export class SuperPdpEreportingService {
         },
         select: { documentId: true, lastError: true },
       });
-    if (!submission?.documentId)
+
+    if (!submission?.documentId) {
       throw new NotFoundException('Déclaration B2C rejetée introuvable.');
+    }
+
     if (!canRetryRejectedTransaction(submission.lastError)) {
       throw new ConflictException(
         'Cette déclaration doit être vérifiée avant un nouvel envoi.',
       );
     }
+
     return this.submitB2CTransaction({
       companyId: input.companyId,
       documentId: submission.documentId,
@@ -82,18 +86,23 @@ export class SuperPdpEreportingService {
       },
       include: { services: true, company: true },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
+    }
+
     if (!document.sentAt) {
       throw new BadRequestException(
         'La facture doit être envoyée avant sa déclaration e-reporting.',
       );
     }
+
     if (document.clientType !== 'INDIVIDUAL') {
       throw new BadRequestException(
         'Seules les factures B2C françaises peuvent être déclarées par cette route.',
       );
     }
+
     if (
       !['FR', 'FRA', 'FRANCE'].includes(
         document.clientCountry.trim().toUpperCase(),
@@ -103,6 +112,7 @@ export class SuperPdpEreportingService {
         'Cette route est réservée aux ventes B2C françaises.',
       );
     }
+
     if (document.isVatExempt || document.company.isVatExempt) {
       throw new BadRequestException(
         'Une opération exonérée ne peut pas être déclarée sans qualification réglementaire complémentaire.',
@@ -129,8 +139,10 @@ export class SuperPdpEreportingService {
         provider: 'SUPER_PDP',
       },
     });
-    if (existing?.status === 'SUBMITTED' || existing?.status === 'ACCEPTED')
+
+    if (existing?.status === 'SUBMITTED' || existing?.status === 'ACCEPTED') {
       return existing;
+    }
 
     const submission =
       existing ??
@@ -146,6 +158,7 @@ export class SuperPdpEreportingService {
           payloadFingerprint: fingerprint,
         },
       }));
+
     if (
       existing?.status === 'FAILED' &&
       !canRetryRejectedTransaction(existing.lastError)
@@ -154,12 +167,14 @@ export class SuperPdpEreportingService {
         'Cette déclaration doit être vérifiée avant un nouvel envoi.',
       );
     }
+
     const reserved = await this.prisma.electronicReportingSubmission.updateMany(
       {
         where: { id: submission.id, status: { in: ['PENDING', 'FAILED'] } },
         data: { status: 'SUBMITTING', lastError: null },
       },
     );
+
     if (reserved.count !== 1) {
       throw new ConflictException(
         'Une déclaration est déjà en cours pour cette facture.',
@@ -167,6 +182,7 @@ export class SuperPdpEreportingService {
     }
 
     let reportRequestStarted = false;
+
     try {
       const token = await this.oauth.getAccessToken(input.companyId);
       await this.oauth.ensureCompanyVatRegime(input.companyId, token);
@@ -224,8 +240,9 @@ export class SuperPdpEreportingService {
     if (
       this.config.get<string>('SUPERPDP_TRANSACTION_EREPORTING_ENABLED') !==
       'true'
-    )
+    ) {
       return;
+    }
 
     const document = await this.prisma.document.findUnique({
       where: { id: documentId },
@@ -247,21 +264,31 @@ export class SuperPdpEreportingService {
         contractStageInvoice: { include: { payment: true } },
       },
     });
-    if (!document || document.type !== 'INVOICE') return;
-    if (document.company.vatExigibility !== 'ON_COLLECTION') return;
+
+    if (!document || document.type !== 'INVOICE') {
+      return;
+    }
+
+    if (document.company.vatExigibility !== 'ON_COLLECTION') {
+      return;
+    }
+
     if (
       document.clientType !== 'INDIVIDUAL' ||
       !['FR', 'FRA', 'FRANCE'].includes(
         document.clientCountry.trim().toUpperCase(),
       )
-    )
+    ) {
       return;
+    }
+
     if (
       !document.sentAt ||
       document.isVatExempt ||
       document.company.isVatExempt
-    )
+    ) {
       return;
+    }
 
     const encashments = [
       ...document.payByBankPayments.flatMap((payment) =>
@@ -314,6 +341,7 @@ export class SuperPdpEreportingService {
     await this.oauth.getConnectionStatus(input);
     const token = await this.oauth.getAccessToken(input.companyId);
     const headers = { Authorization: `Bearer ${token}` };
+
     try {
       const [transactions, payments, ereportings, submissions] =
         await Promise.all([
@@ -362,7 +390,11 @@ export class SuperPdpEreportingService {
     ];
     return groups.flatMap(({ itemType, categoryCode }) => {
       const lines = services.filter((service) => service.itemType === itemType);
-      if (!lines.length) return [];
+
+      if (!lines.length) {
+        return [];
+      }
+
       const taxExclusive = lines.reduce(
         (total, line) => total + Number(line.unitPrice) * Number(line.quantity),
         0,
@@ -405,7 +437,10 @@ export class SuperPdpEreportingService {
     amountInCents: number;
     paidAt: Date;
   }): Promise<void> {
-    if (input.amountInCents <= 0) return;
+    if (input.amountInCents <= 0) {
+      return;
+    }
+
     const existing = await this.prisma.electronicReportingSubmission.findUnique(
       {
         where: {
@@ -416,8 +451,10 @@ export class SuperPdpEreportingService {
         },
       },
     );
-    if (existing?.status === 'SUBMITTED' || existing?.status === 'ACCEPTED')
+
+    if (existing?.status === 'SUBMITTED' || existing?.status === 'ACCEPTED') {
       return;
+    }
 
     const payload = {
       data: [
@@ -507,6 +544,7 @@ export class SuperPdpEreportingService {
     currencyCode: string,
   ) {
     const groups = new Map<number, number>();
+
     for (const service of services) {
       const taxRate = Number(service.taxRate ?? 0);
       const grossInCents = Math.round(
@@ -517,6 +555,7 @@ export class SuperPdpEreportingService {
       );
       groups.set(taxRate, (groups.get(taxRate) ?? 0) + grossInCents);
     }
+
     const totalInCents = [...groups.values()].reduce(
       (total, amount) => total + amount,
       0,
@@ -546,6 +585,7 @@ export class SuperPdpEreportingService {
     }>,
   ) {
     const groups = new Map<number, { taxable: number; tax: number }>();
+
     for (const service of services) {
       const rate = Number(service.taxRate ?? 0);
       const taxable = Number(service.unitPrice) * Number(service.quantity);
@@ -554,6 +594,7 @@ export class SuperPdpEreportingService {
       group.tax += (taxable * rate) / 100;
       groups.set(rate, group);
     }
+
     return [...groups.entries()].map(([tax_percent, values]) => ({
       tax_percent: tax_percent.toFixed(2),
       taxable_amount: values.taxable.toFixed(2),
@@ -569,21 +610,28 @@ export class SuperPdpEreportingService {
     const response = await fetch(`https://api.superpdp.tech${path}`, {
       headers,
     });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
     return response.json();
   }
 
   private async readProviderResponse<T>(response: Response): Promise<T> {
     const rawBody = await response.text();
     let body: unknown = rawBody;
+
     try {
       body = rawBody ? JSON.parse(rawBody) : null;
     } catch {
       // Some gateway failures are not JSON. Preserve their text below.
     }
+
     if (!response.ok) {
       throw new Error(this.formatProviderFailure(response.status, body));
     }
+
     return body as T;
   }
 

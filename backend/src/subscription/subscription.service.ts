@@ -73,6 +73,7 @@ export class SubscriptionService {
       where: { userId },
       select: { pendingSubscriptionPlan: true },
     });
+
     if (subscription?.pendingSubscriptionPlan) {
       throw new BadRequestException(
         'Un changement d’offre est déjà programmé. Annulez-le avant une nouvelle modification.',
@@ -102,11 +103,13 @@ export class SubscriptionService {
     const priceId = configKey
       ? this.configService.get<string>(configKey)
       : null;
+
     if (!priceId) {
       throw new BadRequestException(
         'Le tarif Stripe de cette offre est absent.',
       );
     }
+
     return priceId;
   }
 
@@ -219,9 +222,11 @@ export class SubscriptionService {
     priceId: string,
   ): Promise<string> {
     const existingCouponId = invitation.stripeCouponId;
+
     if (existingCouponId) {
       try {
         const coupon = await this.stripe.coupons.retrieve(existingCouponId);
+
         if (coupon.valid) {
           return coupon.id;
         }
@@ -300,7 +305,10 @@ export class SubscriptionService {
       where: { userId },
       select: { subscriptionId: true, pendingStripeScheduleId: true },
     });
-    if (!subscription?.subscriptionId) return { canceled: false };
+
+    if (!subscription?.subscriptionId) {
+      return { canceled: false };
+    }
 
     if (subscription.pendingStripeScheduleId) {
       await this.stripe.subscriptionSchedules.release(
@@ -311,6 +319,7 @@ export class SubscriptionService {
         cancel_at_period_end: false,
       });
     }
+
     await this.prismaService.userSubscription.update({
       where: { userId },
       data: {
@@ -335,7 +344,11 @@ export class SubscriptionService {
     targetPriceId: string,
   ) {
     const changeType = getPlanChangeType(current.subscriptionPlan, targetPlan);
-    if (changeType === 'SAME_PLAN') return { unchanged: true };
+
+    if (changeType === 'SAME_PLAN') {
+      return { unchanged: true };
+    }
+
     if (
       changeType === 'DOWNGRADE' ||
       changeType === 'SAME_TIER_INTERVAL_CHANGE'
@@ -355,15 +368,19 @@ export class SubscriptionService {
     const stripeSubscription = await this.stripe.subscriptions.retrieve(
       current.subscriptionId!,
     );
+
     if (stripeSubscription.pending_update) {
       throw new BadRequestException(
         'Un paiement de changement d’offre est déjà en attente sur Stripe.',
       );
     }
+
     const item = stripeSubscription.items.data[0];
+
     if (!item) {
       throw new Error('La souscription Stripe ne contient aucune offre.');
     }
+
     const updated = await this.stripe.subscriptions.update(
       current.subscriptionId!,
       {
@@ -399,8 +416,11 @@ export class SubscriptionService {
       from_subscription: subscriptionId,
     });
     const currentPhase = schedule.current_phase ?? schedule.phases[0];
-    if (!currentPhase)
+
+    if (!currentPhase) {
       throw new Error('Stripe ne retourne pas la période en cours.');
+    }
+
     const subscription =
       await this.stripe.subscriptions.retrieve(subscriptionId);
     const currentItems = subscription.items.data.map((item) => ({
@@ -445,16 +465,21 @@ export class SubscriptionService {
       where: { userId },
       select: { subscriptionId: true, isActive: true },
     });
+
     if (!subscription?.isActive || !subscription.subscriptionId) {
       throw new Error('Aucun abonnement payant actif à modifier.');
     }
+
     return { subscriptionId: subscription.subscriptionId };
   }
 
   private currentPeriodEnd(subscription: Stripe.Subscription): Date {
     const periodEnd = subscription.items.data[0]?.current_period_end;
-    if (!periodEnd)
+
+    if (!periodEnd) {
       throw new Error('Stripe ne retourne pas la fin de période.');
+    }
+
     return new Date(periodEnd * 1000);
   }
 

@@ -5,6 +5,7 @@ import { useAuthUser } from "@/app/components/context/AuthUserContext";
 
 export function AdminUserRowActions({
   user,
+  presentation = "inline",
 }: {
   user: {
     id: string;
@@ -15,6 +16,7 @@ export function AdminUserRowActions({
     bannedAt: string | null;
     closedAt?: string | null;
   };
+  presentation?: "inline" | "menu";
 }) {
   const { user: viewer } = useAuthUser();
   const name = `${user.firstname} ${user.lastname}`;
@@ -28,6 +30,10 @@ export function AdminUserRowActions({
     (user.appUserRole === "ADMIN" && viewer?.appUserRole === "SUPERADMIN");
   return (
     <AdminRowActions
+      presentation={presentation}
+      viewHref={presentation === "menu" ? `/admin/users/${user.id}` : undefined}
+      viewLabel="Voir le profil"
+      menuLabel={`Actions pour ${name}`}
       edit={
         user.closedAt || !canManage
           ? undefined
@@ -88,6 +94,7 @@ export function AdminUserRowActions({
 
 export function AdminCompanyRowActions({
   company,
+  presentation = "inline",
 }: {
   company: {
     id: string;
@@ -96,10 +103,17 @@ export function AdminCompanyRowActions({
     status: string;
     closedByAccountClosureAt?: string | null;
   };
+  presentation?: "inline" | "menu";
 }) {
   const endpoint = `api/admin/companies/${company.id}`;
   return (
     <AdminRowActions
+      presentation={presentation}
+      viewHref={presentation === "menu" ? `/admin/companies/${company.id}` : undefined}
+      viewLabel="Voir l’entreprise"
+      dangerLabel="Fermer"
+      restoreLabel="Réouvrir"
+      menuLabel={`Actions pour ${company.name}`}
       edit={
         company.closedByAccountClosureAt
           ? undefined
@@ -160,6 +174,7 @@ export function AdminCompanyRowActions({
 
 export function AdminServiceRowActions({
   service,
+  presentation = "inline",
 }: {
   service: {
     id: string;
@@ -171,11 +186,15 @@ export function AdminServiceRowActions({
     taxRate: number | null;
     company: { status: string };
   };
+  presentation?: "inline" | "menu";
 }) {
   if (service.company.status !== "ACTIVE") return null;
   const endpoint = `api/admin/services/${service.id}`;
   return (
     <AdminRowActions
+      presentation={presentation}
+      dangerLabel="Supprimer"
+      menuLabel={`Actions pour ${service.name}`}
       edit={{
         title: `Modifier ${service.name}`,
         endpoint,
@@ -223,6 +242,7 @@ export function AdminServiceRowActions({
 
 export function AdminSubscriptionRowActions({
   subscription,
+  presentation = "inline",
 }: {
   subscription: {
     userId: string;
@@ -236,6 +256,7 @@ export function AdminSubscriptionRowActions({
       appUserRole: "SUPERADMIN" | "ADMIN" | "USER";
     };
   };
+  presentation?: "inline" | "menu";
 }) {
   const { user: viewer } = useAuthUser();
   const endpoint = `api/admin/users/${subscription.userId}/subscription`;
@@ -246,6 +267,11 @@ export function AdminSubscriptionRowActions({
     viewer?.id === subscription.userId;
   return (
     <AdminRowActions
+      presentation={presentation}
+      viewHref={presentation === "menu" ? `/admin/users/${subscription.userId}` : undefined}
+      viewLabel="Voir l’utilisateur"
+      dangerLabel={subscription.pendingSubscriptionPlan ? "Annuler le changement" : "Arrêter l’abonnement"}
+      menuLabel={`Actions pour ${name}`}
       edit={
         !canManage ||
         subscription.user.closedAt ||

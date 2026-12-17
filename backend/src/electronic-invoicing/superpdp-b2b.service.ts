@@ -44,22 +44,55 @@ export class SuperPdpB2bService {
       include: {
         company: true,
         contractStageInvoice: { include: { payment: true } },
-        electronicInvoiceTransmissions: { where: { provider: 'SUPER_PDP', flow: 'B2B_FR' } },
+        electronicInvoiceTransmissions: {
+          where: { provider: 'SUPER_PDP', flow: 'B2B_FR' },
+        },
       },
     });
-    if (!document?.contractStageInvoice || !['PAID', 'PAID_MANUALLY'].includes(document.invoiceStatus) ||
-      document.clientType !== 'BUSINESS' || document.company.vatExigibility !== 'ON_COLLECTION' ||
-      !['FR', 'FRA', 'FRANCE'].includes(document.clientCountry.trim().toUpperCase())) return;
+
+    if (
+      !document?.contractStageInvoice ||
+      !['PAID', 'PAID_MANUALLY'].includes(document.invoiceStatus) ||
+      document.clientType !== 'BUSINESS' ||
+      document.company.vatExigibility !== 'ON_COLLECTION' ||
+      !['FR', 'FRA', 'FRANCE'].includes(
+        document.clientCountry.trim().toUpperCase(),
+      )
+    ) {
+      return;
+    }
+
     const transmission = document.electronicInvoiceTransmissions[0];
-    if (!transmission?.providerInvoiceId || !['SENT', 'DELIVERED', 'ACCEPTED', 'COMPLETED'].includes(transmission.status)) return;
+
+    if (
+      !transmission?.providerInvoiceId ||
+      !['SENT', 'DELIVERED', 'ACCEPTED', 'COMPLETED'].includes(
+        transmission.status,
+      )
+    ) {
+      return;
+    }
+
     const payment = document.contractStageInvoice.payment;
-    const sourceReference = payment?.status === 'SUCCESS' && !payment.manualSettlementAt
-      ? `contract:${payment.id}` : `manual:${document.id}`;
+    const sourceReference =
+      payment?.status === 'SUCCESS' && !payment.manualSettlementAt
+        ? `contract:${payment.id}`
+        : `manual:${document.id}`;
     const existing = await this.prisma.electronicInvoiceEvent.findUnique({
-      where: { transmissionId_sourceReference: { transmissionId: transmission.id, sourceReference } },
+      where: {
+        transmissionId_sourceReference: {
+          transmissionId: transmission.id,
+          sourceReference,
+        },
+      },
     });
-    if (existing) return;
+
+    if (existing) {
+      return;
+    }
+
     let reservation;
+
     try {
       reservation = await this.prisma.electronicInvoiceEvent.create({
         data: {
@@ -69,55 +102,113 @@ export class SuperPdpB2bService {
           type: 'fr:212',
           providerStatus: 'PENDING',
           source: 'PAYMENT',
-          occurredAt: payment?.manualSettlementAt ?? payment?.updatedAt ?? new Date(),
+          occurredAt:
+            payment?.manualSettlementAt ?? payment?.updatedAt ?? new Date(),
         },
       });
     } catch (error) {
       // A concurrent webhook or reconciliation reserved the same report.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        return;
+      }
+
       throw error;
     }
+
     try {
       const token = await this.oauth.getAccessToken(document.companyId);
       const amount = Number(document.totalPrice).toFixed(2);
-      const collectionDate = payment?.manualSettlementAt ?? payment?.updatedAt ?? new Date();
-      const response = await fetch('https://api.superpdp.tech/v1.beta/invoice_events', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          invoice_id: Number(transmission.providerInvoiceId),
-          status_code: 'fr:212',
-          details: [{ reported_data: [{ amount, currency_code: document.currencyCode, date: collectionDate.toISOString().slice(0, 10), id: sourceReference }] }],
-        }),
-      });
-      if (!response.ok) throw new Error(`SuperPDP a refusé la déclaration d’encaissement (${response.status}).`);
-      const event = (await response.json()) as { id?: number | string; status_code?: string };
-      if (!event.id) throw new Error('SuperPDP n’a pas retourné l’identifiant de l’événement.');
+      const collectionDate =
+        payment?.manualSettlementAt ?? payment?.updatedAt ?? new Date();
+      const response = await fetch(
+        'https://api.superpdp.tech/v1.beta/invoice_events',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            invoice_id: Number(transmission.providerInvoiceId),
+            status_code: 'fr:212',
+            details: [
+              {
+                reported_data: [
+                  {
+                    amount,
+                    currency_code: document.currencyCode,
+                    date: collectionDate.toISOString().slice(0, 10),
+                    id: sourceReference,
+                  },
+                ],
+              },
+            ],
+          }),
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `SuperPDP a refusé la déclaration d’encaissement (${response.status}).`,
+        );
+      }
+
+      const event = (await response.json()) as {
+        id?: number | string;
+        status_code?: string;
+      };
+
+      if (!event.id) {
+        throw new Error(
+          'SuperPDP n’a pas retourné l’identifiant de l’événement.',
+        );
+      }
+
       await this.prisma.electronicInvoiceEvent.update({
         where: { id: reservation.id },
-        data: { providerEventId: String(event.id), providerStatus: event.status_code ?? 'fr:212', payload: event as Prisma.InputJsonValue },
+        data: {
+          providerEventId: String(event.id),
+          providerStatus: event.status_code ?? 'fr:212',
+          payload: event as Prisma.InputJsonValue,
+        },
       });
     } catch (error) {
       await this.prisma.electronicInvoiceEvent.update({
         where: { id: reservation.id },
-        data: { providerStatus: 'UNCERTAIN', payload: { error: error instanceof Error ? error.message : 'Réponse SuperPDP incertaine' } },
+        data: {
+          providerStatus: 'UNCERTAIN',
+          payload: {
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Réponse SuperPDP incertaine',
+          },
+        },
       });
-      throw new BadGatewayException('La déclaration d’encaissement SuperPDP doit être vérifiée. Aucun nouvel envoi automatique ne sera effectué.');
+      throw new BadGatewayException(
+        'La déclaration d’encaissement SuperPDP doit être vérifiée. Aucun nouvel envoi automatique ne sera effectué.',
+      );
     }
   }
 
   async send(input: { companyId: string; documentId: string; user: User }) {
     const document = await this.findDocument(input);
+
     if (!document.sentAt) {
       throw new BadRequestException(
         'La facture doit d’abord être finalisée et envoyée au client.',
       );
     }
+
     if (document.clientType !== 'BUSINESS') {
       throw new BadRequestException(
         'Seules les factures destinées à une entreprise peuvent être transmises en B2B.',
       );
     }
+
     const existing = await this.prisma.electronicInvoiceTransmission.findUnique(
       {
         where: {
@@ -159,7 +250,16 @@ export class SuperPdpB2bService {
 
     if (existing?.providerInvoiceId) {
       const state = await this.sync(input);
-      try { await this.reportContractStagePayment(document.id); } catch (error) { console.error('[SuperPDP B2B] Déclaration de paiement à vérifier:', error); }
+
+      try {
+        await this.reportContractStagePayment(document.id);
+      } catch (error) {
+        console.error(
+          '[SuperPDP B2B] Déclaration de paiement à vérifier:',
+          error,
+        );
+      }
+
       return state;
     }
 
@@ -176,10 +276,12 @@ export class SuperPdpB2bService {
 
     // Keep the format chosen for this invoice stable across retries, even if
     // the company setting changes after the first transmission attempt.
-    const companyFormat = document.company.b2bInvoiceFormat === 'FACTUR_X'
-      ? 'factur-x'
-      : 'ubl-peppol';
-    const submittedFormat = existing?.submittedFormat === 'factur-x' ||
+    const companyFormat =
+      document.company.b2bInvoiceFormat === 'FACTUR_X'
+        ? 'factur-x'
+        : 'ubl-peppol';
+    const submittedFormat =
+      existing?.submittedFormat === 'factur-x' ||
       existing?.submittedFormat === 'ubl-peppol'
         ? existing.submittedFormat
         : companyFormat;
@@ -207,9 +309,11 @@ export class SuperPdpB2bService {
         document.documentNumber ?? document.id,
         'pdf',
       );
-      const file = submittedFormat === 'factur-x'
-        ? facturX
-        : await this.facturX.generatePeppolUbl(document.id, input.user);
+      const file =
+        submittedFormat === 'factur-x'
+          ? facturX
+          : await this.facturX.generatePeppolUbl(document.id, input.user);
+
       if (submittedFormat === 'ubl-peppol') {
         await this.validateElectronicInvoice(
           file,
@@ -217,6 +321,7 @@ export class SuperPdpB2bService {
           'xml',
         );
       }
+
       const token = await this.oauth.getAccessToken(input.companyId);
       const url = new URL('https://api.superpdp.tech/v1.beta/invoices');
       // The document UUID is a stable external id accepted by SuperPDP (max. 36 chars).
@@ -230,10 +335,12 @@ export class SuperPdpB2bService {
         format: submittedFormat,
         facturXBytes: facturX.length,
         facturXFingerprint: createHash('sha256').update(facturX).digest('hex'),
-        ...(submittedFormat === 'ubl-peppol' ? {
-          ublBytes: file.length,
-          ublFingerprint: createHash('sha256').update(file).digest('hex'),
-        } : {}),
+        ...(submittedFormat === 'ubl-peppol'
+          ? {
+              ublBytes: file.length,
+              ublFingerprint: createHash('sha256').update(file).digest('hex'),
+            }
+          : {}),
         operationNature: document.operationNature,
         buyer: {
           clientSiren: document.clientSiren,
@@ -245,19 +352,26 @@ export class SuperPdpB2bService {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
-          'Content-Type': submittedFormat === 'factur-x' ? 'application/pdf' : 'application/xml',
+          'Content-Type':
+            submittedFormat === 'factur-x'
+              ? 'application/pdf'
+              : 'application/xml',
         },
         body: Uint8Array.from(file),
       });
+
       if (!response.ok) {
         const details = (await response.text()).slice(0, 1000);
         throw new Error(details || `HTTP ${response.status}`);
       }
+
       const providerInvoice = (await response.json()) as {
         id?: number | string;
       };
-      if (providerInvoice.id === undefined)
+
+      if (providerInvoice.id === undefined) {
         throw new Error('Réponse SuperPDP sans identifiant de facture.');
+      }
 
       await this.prisma.electronicInvoiceTransmission.update({
         where: { id: transmission.id },
@@ -272,7 +386,16 @@ export class SuperPdpB2bService {
         },
       });
       const state = await this.sync(input);
-      try { await this.reportContractStagePayment(document.id); } catch (error) { console.error('[SuperPDP B2B] Déclaration de paiement à vérifier:', error); }
+
+      try {
+        await this.reportContractStagePayment(document.id);
+      } catch (error) {
+        console.error(
+          '[SuperPDP B2B] Déclaration de paiement à vérifier:',
+          error,
+        );
+      }
+
       return state;
     } catch (error) {
       const message =
@@ -292,7 +415,11 @@ export class SuperPdpB2bService {
             'La transmission n’a pas pu aboutir. Vérifiez les données de facturation avant de réessayer.',
         },
       });
-      if (error instanceof BadRequestException) throw error;
+
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       throw new BadGatewayException(
         'Impossible de transmettre la facture électronique. Vérifiez les données de facturation et le point de réception du client.',
       );
@@ -311,10 +438,13 @@ export class SuperPdpB2bService {
           },
         },
       });
-    if (!transmission)
+
+    if (!transmission) {
       throw new NotFoundException(
         'Aucune transmission B2B SuperPDP pour cette facture.',
       );
+    }
+
     return this.syncTransmission(transmission, input.companyId);
   }
 
@@ -353,16 +483,19 @@ export class SuperPdpB2bService {
       });
 
     const byCompany = new Map<string, typeof transmissions>();
+
     for (const transmission of transmissions) {
       const companyId = transmission.document.companyId;
       const companyTransmissions = byCompany.get(companyId) ?? [];
       companyTransmissions.push(transmission);
       byCompany.set(companyId, companyTransmissions);
     }
+
     const results = await Promise.all(
       [...byCompany].map(async ([companyId, companyTransmissions]) => {
         let synchronized = 0;
         let failed = 0;
+
         for (const transmission of companyTransmissions) {
           try {
             await this.syncTransmission(transmission, companyId);
@@ -371,12 +504,16 @@ export class SuperPdpB2bService {
             failed++;
           }
         }
+
         return { synchronized, failed };
       }),
     );
     return {
       checked: transmissions.length,
-      synchronized: results.reduce((total, result) => total + result.synchronized, 0),
+      synchronized: results.reduce(
+        (total, result) => total + result.synchronized,
+        0,
+      ),
       failed: results.reduce((total, result) => total + result.failed, 0),
     };
   }
@@ -388,34 +525,64 @@ export class SuperPdpB2bService {
         source: 'PAYMENT',
         providerStatus: { in: ['PENDING', 'UNCERTAIN'] },
         receivedAt: { lt: new Date(Date.now() - 10 * 60_000) },
-        transmission: { provider: 'SUPER_PDP', providerInvoiceId: { not: null } },
+        transmission: {
+          provider: 'SUPER_PDP',
+          providerInvoiceId: { not: null },
+        },
       },
-      include: { transmission: { include: { document: { select: { companyId: true } } } } },
+      include: {
+        transmission: {
+          include: { document: { select: { companyId: true } } },
+        },
+      },
       orderBy: { receivedAt: 'asc' },
       take: 100,
     });
-    const results = await Promise.allSettled(reports.map(async (report) => {
-      const providerInvoiceId = report.transmission.providerInvoiceId;
-      if (!providerInvoiceId || !report.sourceReference) return false;
-      const token = await this.oauth.getAccessToken(report.transmission.document.companyId);
-      const events = await this.listAllProviderEvents(providerInvoiceId, { Authorization: `Bearer ${token}` });
-      const matching = events.find((event) => event.status_code === 'fr:212' &&
-        event.details?.some((detail) => detail.reported_data?.some((item) => item.id === report.sourceReference)));
-      if (!matching?.id) return false;
-      // A regular transmission poll may already have stored this provider event.
-      // Keep the original reservation so its sourceReference stays unique.
-      await this.prisma.electronicInvoiceEvent.update({
-        where: { id: report.id },
-        data: {
-          providerStatus: 'fr:212',
-          payload: matching as Prisma.InputJsonValue,
-        },
-      });
-      return true;
-    }));
+    const results = await Promise.allSettled(
+      reports.map(async (report) => {
+        const providerInvoiceId = report.transmission.providerInvoiceId;
+
+        if (!providerInvoiceId || !report.sourceReference) {
+          return false;
+        }
+
+        const token = await this.oauth.getAccessToken(
+          report.transmission.document.companyId,
+        );
+        const events = await this.listAllProviderEvents(providerInvoiceId, {
+          Authorization: `Bearer ${token}`,
+        });
+        const matching = events.find(
+          (event) =>
+            event.status_code === 'fr:212' &&
+            event.details?.some((detail) =>
+              detail.reported_data?.some(
+                (item) => item.id === report.sourceReference,
+              ),
+            ),
+        );
+
+        if (!matching?.id) {
+          return false;
+        }
+
+        // A regular transmission poll may already have stored this provider event.
+        // Keep the original reservation so its sourceReference stays unique.
+        await this.prisma.electronicInvoiceEvent.update({
+          where: { id: report.id },
+          data: {
+            providerStatus: 'fr:212',
+            payload: matching as Prisma.InputJsonValue,
+          },
+        });
+        return true;
+      }),
+    );
     return {
       checked: reports.length,
-      confirmed: results.filter((result) => result.status === 'fulfilled' && result.value).length,
+      confirmed: results.filter(
+        (result) => result.status === 'fulfilled' && result.value,
+      ).length,
       failed: results.filter((result) => result.status === 'rejected').length,
     };
   }
@@ -429,7 +596,9 @@ export class SuperPdpB2bService {
     },
     companyId: string,
   ) {
-    if (!transmission.providerInvoiceId) return transmission;
+    if (!transmission.providerInvoiceId) {
+      return transmission;
+    }
 
     try {
       const token = await this.oauth.getAccessToken(companyId);
@@ -438,8 +607,11 @@ export class SuperPdpB2bService {
         `https://api.superpdp.tech/v1.beta/invoices/${encodeURIComponent(transmission.providerInvoiceId)}`,
         { headers },
       );
-      if (!invoiceResponse.ok)
+
+      if (!invoiceResponse.ok) {
         throw new SuperPdpStatusReadError('facture', invoiceResponse.status);
+      }
+
       const invoice = (await invoiceResponse.json()) as {
         events?: ProviderEvent[];
       };
@@ -451,6 +623,7 @@ export class SuperPdpB2bService {
         )),
       ].filter((event) => event.id !== undefined && event.status_code);
       let latest: ProviderEvent | undefined;
+
       for (const event of events) {
         const occurredAt = event.created_at
           ? new Date(event.created_at)
@@ -477,9 +650,12 @@ export class SuperPdpB2bService {
             payload: event as Prisma.InputJsonValue,
           },
         });
-        if (!latest || occurredAt > new Date(latest.created_at ?? 0))
+
+        if (!latest || occurredAt > new Date(latest.created_at ?? 0)) {
           latest = event;
+        }
       }
+
       const updated = await this.prisma.electronicInvoiceTransmission.update({
         where: { id: transmission.id },
         data: {
@@ -490,9 +666,18 @@ export class SuperPdpB2bService {
         },
         include: { events: { orderBy: { occurredAt: 'desc' } } },
       });
+
       if (updated.documentId) {
-        try { await this.reportContractStagePayment(updated.documentId); } catch (error) { console.error('[SuperPDP B2B] Déclaration de paiement à vérifier:', error); }
+        try {
+          await this.reportContractStagePayment(updated.documentId);
+        } catch (error) {
+          console.error(
+            '[SuperPDP B2B] Déclaration de paiement à vérifier:',
+            error,
+          );
+        }
       }
+
       return updated;
     } catch (error) {
       const message =
@@ -505,9 +690,10 @@ export class SuperPdpB2bService {
       await this.prisma.electronicInvoiceTransmission.update({
         where: { id: transmission.id },
         data: {
-          lastError: error instanceof SuperPdpStatusReadError
-            ? error.message
-            : 'Le statut ne peut pas être mis à jour pour le moment.',
+          lastError:
+            error instanceof SuperPdpStatusReadError
+              ? error.message
+              : 'Le statut ne peut pas être mis à jour pour le moment.',
           lastSyncedAt: new Date(),
         },
       });
@@ -523,15 +709,22 @@ export class SuperPdpB2bService {
   ): Promise<ProviderEvent[]> {
     const events: ProviderEvent[] = [];
     let startingAfterId: string | undefined;
+
     do {
       const url = new URL('https://api.superpdp.tech/v1.beta/invoice_events');
       url.searchParams.set('invoice_id', providerInvoiceId);
       url.searchParams.set('limit', '1000');
-      if (startingAfterId)
+
+      if (startingAfterId) {
         url.searchParams.set('starting_after_id', startingAfterId);
+      }
+
       const response = await fetch(url, { headers });
-      if (!response.ok)
+
+      if (!response.ok) {
         throw new SuperPdpStatusReadError('événements', response.status);
+      }
+
       const page = (await response.json()) as {
         data?: ProviderEvent[];
         has_after?: boolean;
@@ -539,9 +732,14 @@ export class SuperPdpB2bService {
       const batch = page.data ?? [];
       events.push(...batch);
       const lastId = batch.at(-1)?.id;
-      if (!page.has_after || lastId === undefined) break;
+
+      if (!page.has_after || lastId === undefined) {
+        break;
+      }
+
       startingAfterId = String(lastId);
     } while (true);
+
     return events;
   }
 
@@ -587,8 +785,11 @@ export class SuperPdpB2bService {
       },
       include: { company: { select: { b2bInvoiceFormat: true } } },
     });
-    if (!document)
+
+    if (!document) {
       throw new NotFoundException('Facture introuvable ou accès non autorisé.');
+    }
+
     return document;
   }
 
@@ -600,10 +801,13 @@ export class SuperPdpB2bService {
     const form = new FormData();
     form.append(
       'file',
-      new Blob([Uint8Array.from(file)], { type: extension === 'pdf' ? 'application/pdf' : 'application/xml' }),
+      new Blob([Uint8Array.from(file)], {
+        type: extension === 'pdf' ? 'application/pdf' : 'application/xml',
+      }),
       `invoice-${documentNumber}.${extension}`,
     );
     let response: Response;
+
     try {
       response = await fetch(
         'https://api.superpdp.tech/v1.beta/validation_reports',
@@ -617,11 +821,13 @@ export class SuperPdpB2bService {
         'Le service de validation SuperPDP est indisponible.',
       );
     }
+
     if (!response.ok) {
       throw new BadGatewayException(
         `SuperPDP ne peut pas valider la facture électronique (HTTP ${response.status}).`,
       );
     }
+
     const result = (await response.json()) as {
       data?: Array<{
         is_valid?: boolean;
@@ -630,6 +836,7 @@ export class SuperPdpB2bService {
       }>;
     };
     const report = result.data?.[0];
+
     if (!report?.is_valid) {
       const details = [
         report?.error,

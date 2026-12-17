@@ -1,8 +1,9 @@
 "use client";
 
-import { Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Ellipsis, Eye, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { apiClient } from "@/lib/api";
 import { useToast } from "@/app/components/context/ToastContext";
 import AdminDangerConfirmDialog from "./AdminDangerConfirmDialog";
@@ -68,7 +69,7 @@ function EditDialog({
         event.preventDefault();
         if (!isSubmitting) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40 sm:p-6"
     >
       <h3 id={titleId} className="font-title text-lg font-semibold">
         {edit.title}
@@ -115,19 +116,19 @@ function EditDialog({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50"
+            className="w-full rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 sm:w-auto"
           >
             Annuler
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
           >
             {isSubmitting ? "Enregistrement…" : "Enregistrer"}
           </button>
@@ -141,10 +142,22 @@ export default function AdminRowActions({
   edit,
   danger,
   restore,
+  presentation = "inline",
+  viewHref,
+  viewLabel = "Voir le détail",
+  dangerLabel = "Désactiver",
+  restoreLabel = "Réactiver",
+  menuLabel = "Actions",
 }: {
   edit?: Edit;
   danger?: Action;
   restore?: Action;
+  presentation?: "inline" | "menu";
+  viewHref?: string;
+  viewLabel?: string;
+  dangerLabel?: string;
+  restoreLabel?: string;
+  menuLabel?: string;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -152,8 +165,23 @@ export default function AdminRowActions({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selectedAction = mode === "restore" ? restore : danger;
+  const menuRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (presentation !== "menu") return;
+
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) {
+        menuRef.current?.removeAttribute("open");
+      }
+    }
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
+  }, [presentation]);
 
   function open(nextMode: "edit" | "danger" | "restore") {
+    menuRef.current?.removeAttribute("open");
     setError(null);
     setMode(nextMode);
   }
@@ -209,7 +237,52 @@ export default function AdminRowActions({
 
   return (
     <div className="flex items-center justify-end gap-1">
-      {edit && (
+      {presentation === "menu" && (viewHref || edit || danger || restore) && (
+        <details
+          ref={menuRef}
+          className="relative"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && menuRef.current?.open) {
+              menuRef.current.open = false;
+              menuRef.current.querySelector("summary")?.focus();
+            }
+          }}
+        >
+          <summary
+            aria-label={menuLabel}
+            className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-ui-control border border-ui-border text-ui-secondary transition hover:bg-ui-subtle hover:text-ui-primary focus-visible:outline-2 focus-visible:outline-ui-primary [&::-webkit-details-marker]:hidden"
+          >
+            <Ellipsis aria-hidden="true" className="h-5 w-5" />
+          </summary>
+          <div className="absolute right-0 top-full z-30 mt-2 w-52 rounded-ui-card border border-ui-border bg-ui-surface p-1.5 shadow-lg">
+            {viewHref && (
+              <Link href={viewHref} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">
+                <Eye aria-hidden="true" className="h-4 w-4" />
+                {viewLabel}
+              </Link>
+            )}
+            {edit && (
+              <button type="button" onClick={() => open("edit")} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">
+                <Pencil aria-hidden="true" className="h-4 w-4" />
+                Modifier
+              </button>
+            )}
+            {danger && (
+              <button type="button" onClick={() => open("danger")} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-danger hover:bg-ui-danger-soft focus-visible:outline-2 focus-visible:outline-ui-danger">
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+                {dangerLabel}
+              </button>
+            )}
+            {restore && (
+              <button type="button" onClick={() => open("restore")} className="flex w-full items-center gap-2 rounded-ui-control px-3 py-2 text-left text-sm text-ui-text hover:bg-ui-subtle focus-visible:outline-2 focus-visible:outline-ui-primary">
+                <RotateCcw aria-hidden="true" className="h-4 w-4" />
+                {restoreLabel}
+              </button>
+            )}
+          </div>
+        </details>
+      )}
+      {presentation === "inline" && edit && (
         <button
           type="button"
           onClick={() => open("edit")}
@@ -220,7 +293,7 @@ export default function AdminRowActions({
           <Pencil aria-hidden="true" className="h-4 w-4" />
         </button>
       )}
-      {danger && (
+      {presentation === "inline" && danger && (
         <button
           type="button"
           onClick={() => open("danger")}
@@ -231,7 +304,7 @@ export default function AdminRowActions({
           <Trash2 aria-hidden="true" className="h-4 w-4" />
         </button>
       )}
-      {restore && (
+      {presentation === "inline" && restore && (
         <button
           type="button"
           onClick={() => open("restore")}

@@ -53,7 +53,7 @@ export default async function AdminSystemPage({
         Les webhooks et les actions administrateur sont des journaux conservés
         en lecture seule.
       </p>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <Section title="Webhooks traités">
           <AdminListControls
             path="/admin/system"
@@ -64,7 +64,7 @@ export default async function AdminSystemPage({
             queryKey="webhooksQ"
             pageKey="webhooksPage"
           />
-          <ul className="divide-y divide-zinc-100">
+          <ul className="space-y-2">
             {response.data.webhooks.items.length === 0 && (
               <li className="py-3 text-sm text-zinc-500">
                 Aucun webhook trouvé.
@@ -73,12 +73,13 @@ export default async function AdminSystemPage({
             {response.data.webhooks.items.map((event) => (
               <li
                 key={`${event.provider}-${event.id}`}
-                className="py-2 text-sm"
+                className="min-w-0 rounded-ui-card border border-ui-border p-3 text-sm"
               >
-                <strong>{event.provider}</strong>{" "}
-                <span className="font-mono text-xs text-zinc-500">
+                <strong className="block text-ui-text">{event.provider}</strong>
+                <span className="mt-1 block font-mono text-xs text-ui-secondary [overflow-wrap:anywhere]">
                   {event.providerEventId}
                 </span>
+                <span className="mt-1 block text-xs text-ui-secondary">{new Date(event.processedAt).toLocaleString("fr-FR")}</span>
               </li>
             ))}
           </ul>
@@ -93,18 +94,19 @@ export default async function AdminSystemPage({
             queryKey="auditsQ"
             pageKey="auditsPage"
           />
-          <ul className="divide-y divide-zinc-100">
+          <ul className="space-y-2">
             {response.data.audits.items.length === 0 && (
               <li className="py-3 text-sm text-zinc-500">
                 Aucune action trouvée.
               </li>
             )}
             {response.data.audits.items.map((audit) => (
-              <li key={audit.id} className="py-2 text-sm">
-                <strong>{audit.action}</strong>
-                <span className="ml-2 text-zinc-500">
+              <li key={audit.id} className="min-w-0 rounded-ui-card border border-ui-border p-3 text-sm">
+                <strong className="block break-words text-ui-text">{audit.action}</strong>
+                <span className="mt-1 block text-xs text-ui-secondary [overflow-wrap:anywhere]">
                   par {audit.adminUser.email}
                 </span>
+                <span className="mt-1 block text-xs text-ui-secondary [overflow-wrap:anywhere]">{audit.targetType} · {audit.targetId}</span>
               </li>
             ))}
           </ul>
@@ -121,7 +123,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+    <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
       <h2 className="font-title text-lg font-semibold">{title}</h2>
       <div className="mt-3">{children}</div>
     </section>

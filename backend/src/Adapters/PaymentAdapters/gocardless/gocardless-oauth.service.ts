@@ -171,25 +171,30 @@ export class GoCardlessOAuthService {
         `Company with ID ${companyPaymentOAuthState.companyId} does not exist.`,
       );
     }
+
     if (existingCompany.status !== 'ACTIVE') {
       throw new BadGatewayException('Cette entreprise est fermée.');
     }
 
     const accessTokenResponse =
       await this.getAccessTokenFromAuthorizationCode(authorizationCode);
+
     if (!accessTokenResponse.active) {
       throw new BadGatewayException(
         'GoCardless a renvoyé un jeton inactif. Reconnectez votre compte GoCardless.',
       );
     }
+
     await this.prismaService.$transaction(async (tx) => {
       const currentCompany = await tx.company.findUnique({
         where: { id: existingCompany.id },
         select: { status: true },
       });
+
       if (currentCompany?.status !== 'ACTIVE') {
         throw new BadGatewayException('Cette entreprise est fermée.');
       }
+
       await tx.companyPaymentAccount.upsert({
         where: { companyId: existingCompany.id },
         create: {
@@ -221,7 +226,10 @@ export class GoCardlessOAuthService {
       // A temporary GoCardless outage must not invalidate a successful OAuth
       // exchange. An inactive token, on the other hand, has already been
       // marked disconnected by assertCompanyAccessActive and must be surfaced.
-      if (error instanceof BadRequestException) throw error;
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
+
       this.logger.warn(
         `Contrôle initial GoCardless différé pour l’entreprise ${existingCompany.id}: ${this.getGoCardlessErrorMessage(error)}`,
       );
@@ -240,6 +248,7 @@ export class GoCardlessOAuthService {
       where: { companyId, provider: 'GOCARDLESS' },
       select: { id: true, companyId: true, accessToken: true },
     });
+
     if (!account) {
       throw new BadRequestException(
         'Aucun compte GoCardless n’est connecté à cette entreprise.',
@@ -258,6 +267,7 @@ export class GoCardlessOAuthService {
         );
         throw this.inactiveAccessTokenException();
       }
+
       throw new BadGatewayException(
         `Impossible de vérifier la connexion GoCardless : ${this.getGoCardlessErrorMessage(error)}`,
       );
@@ -276,6 +286,7 @@ export class GoCardlessOAuthService {
       select: { companyId: true },
     });
     let disconnected = 0;
+
     for (const account of accounts) {
       try {
         await this.assertCompanyAccessActive(account.companyId);
@@ -284,11 +295,13 @@ export class GoCardlessOAuthService {
           disconnected += 1;
           continue;
         }
+
         this.logger.warn(
           `Vérification GoCardless impossible pour l’entreprise ${account.companyId}: ${this.getGoCardlessErrorMessage(error)}`,
         );
       }
     }
+
     return { checked: accounts.length, disconnected };
   }
 
@@ -300,18 +313,23 @@ export class GoCardlessOAuthService {
       where: { provider: 'GOCARDLESS', providerAccountId },
       select: { companyId: true },
     });
-    if (account)
+
+    if (account) {
       await this.markCompanyPaymentAccountDisconnected(
         account.companyId,
         reason,
       );
+    }
   }
 
   async markProviderAccountDisconnectedIfTokenInactive(
     providerAccountId: string,
     error: unknown,
   ): Promise<boolean> {
-    if (!this.isInactiveAccessTokenError(error)) return false;
+    if (!this.isInactiveAccessTokenError(error)) {
+      return false;
+    }
+
     await this.markProviderAccountDisconnected(
       providerAccountId,
       this.getGoCardlessErrorMessage(error),
@@ -390,10 +408,12 @@ export class GoCardlessOAuthService {
     const accessToken = companyPaymentAccount.accessToken;
     const gocardlessClient = this.createClient(accessToken);
     let creditorsResponse;
+
     try {
       creditorsResponse = await gocardlessClient.creditors.list({ limit: '1' });
     } catch (error) {
       const message = this.getGoCardlessErrorMessage(error);
+
       if (this.isInactiveAccessTokenError(error)) {
         await this.markCompanyPaymentAccountDisconnected(
           companyPaymentAccount.companyId,
@@ -401,17 +421,20 @@ export class GoCardlessOAuthService {
         );
         throw this.inactiveAccessTokenException();
       }
+
       throw new BadGatewayException(
         `Impossible de récupérer le statut GoCardless : ${message}`,
       );
     }
 
     const creditor = creditorsResponse.creditors[0];
+
     if (!creditor) {
       throw new BadGatewayException(
         'Aucun créancier GoCardless n’a été trouvé pour ce compte.',
       );
     }
+
     const verificationStatus =
       this.gocardlessStatusMatcherService.matchPaymentAccountVerificationStatus(
         creditor.verification_status,

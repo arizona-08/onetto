@@ -78,6 +78,7 @@ export class AutomaticRemindersService {
     for (const [type, documents] of candidates) {
       await this.sendReminders(type, documents);
     }
+
     await this.processMandateReminderDocuments(
       'INSTALMENT_MANDATE_AFTER_ISSUE',
       mandateAfterIssue,
@@ -164,9 +165,13 @@ export class AutomaticRemindersService {
   ): Promise<void> {
     for (const document of documents) {
       try {
-        if (!(await this.isAutomaticReminderEnabled(document.companyId)))
+        if (!(await this.isAutomaticReminderEnabled(document.companyId))) {
           continue;
-        if (await this.verifyIfReminderAlreadySent(document.id, type)) continue;
+        }
+
+        if (await this.verifyIfReminderAlreadySent(document.id, type)) {
+          continue;
+        }
 
         this.logger.log(
           `Envoi de la relance ${type} pour le document ${document.id} à ${document.clientEmail}...`,
@@ -210,9 +215,13 @@ export class AutomaticRemindersService {
   ): Promise<void> {
     for (const document of documents) {
       try {
-        if (!(await this.isAutomaticReminderEnabled(document.companyId)))
+        if (!(await this.isAutomaticReminderEnabled(document.companyId))) {
           continue;
-        if (await this.verifyIfReminderAlreadySent(document.id, type)) continue;
+        }
+
+        if (await this.verifyIfReminderAlreadySent(document.id, type)) {
+          continue;
+        }
 
         const reminderMail = this.mailService.createReminderMail(
           {
@@ -242,8 +251,11 @@ export class AutomaticRemindersService {
     for (const instalment of instalments) {
       try {
         const document = instalment.invoiceInstalmentPlan.invoice;
-        if (!(await this.isAutomaticReminderEnabled(document.companyId)))
+
+        if (!(await this.isAutomaticReminderEnabled(document.companyId))) {
           continue;
+        }
+
         if (
           await this.verifyIfInstalmentReminderAlreadySent(
             instalment.id,
@@ -287,7 +299,11 @@ export class AutomaticRemindersService {
       where: { id: companyId },
       select: { status: true },
     });
-    if (company?.status !== 'ACTIVE') return false;
+
+    if (company?.status !== 'ACTIVE') {
+      return false;
+    }
+
     const access = await this.planAccessService.getCompanyAccess(companyId);
     return access.features.automaticReminders;
   }

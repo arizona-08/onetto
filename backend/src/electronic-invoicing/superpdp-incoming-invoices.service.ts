@@ -55,18 +55,22 @@ export class SuperPdpIncomingInvoicesService {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
     });
+
     if (!response.ok) {
       const body = await response.text();
       throw new Error(
         `SuperPDP incoming invoices HTTP ${response.status}${body ? `: ${body}` : ''}`,
       );
     }
+
     const payload = (await response.json()) as {
       data?: Array<Record<string, unknown>>;
       has_after?: boolean;
     };
-    for (const invoice of payload.data ?? [])
+
+    for (const invoice of payload.data ?? []) {
       await this.upsertIncoming(companyId, invoice);
+    }
   }
 
   async downloadInvoice(
@@ -85,6 +89,7 @@ export class SuperPdpIncomingInvoicesService {
         originalFileName: true,
       },
     });
+
     if (!invoice) {
       throw new BadRequestException('Facture fournisseur introuvable.');
     }
@@ -122,6 +127,7 @@ export class SuperPdpIncomingInvoicesService {
         fileName: `${baseName}-lecture.pdf`,
       };
     }
+
     return {
       buffer: original.buffer,
       contentType: isPdf ? 'application/pdf' : 'application/xml',
@@ -134,7 +140,11 @@ export class SuperPdpIncomingInvoicesService {
     invoice: Record<string, unknown>,
   ) {
     const providerInvoiceId = String(invoice.id ?? '');
-    if (!providerInvoiceId) return;
+
+    if (!providerInvoiceId) {
+      return;
+    }
+
     const existing = await this.prisma.receivedElectronicInvoice.findUnique({
       where: {
         companyId_provider_providerInvoiceId: {
@@ -213,6 +223,7 @@ export class SuperPdpIncomingInvoicesService {
         lastSyncedAt: new Date(),
       },
     });
+
     if (!stored.originalArchiveKey) {
       try {
         const original = await this.fetchOriginalInvoice(
@@ -259,7 +270,8 @@ export class SuperPdpIncomingInvoicesService {
         });
       }
     }
-    if (!existing)
+
+    if (!existing) {
       await this.notifications.notifyCompany({
         companyId,
         type: 'SUPPLIER_INVOICE_RECEIVED',
@@ -269,6 +281,7 @@ export class SuperPdpIncomingInvoicesService {
         deduplicationKey: `superpdp-incoming:${providerInvoiceId}`,
         metadata: { providerInvoiceId },
       });
+    }
   }
 
   private async fetchOriginalInvoice(
@@ -282,6 +295,7 @@ export class SuperPdpIncomingInvoicesService {
       `https://api.superpdp.tech/v1.beta/invoices/${encodeURIComponent(providerInvoiceId)}/download`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
+
     if (!response.ok) {
       const body = await response.text();
       this.logger.error(
@@ -291,6 +305,7 @@ export class SuperPdpIncomingInvoicesService {
         'Le document de la facture fournisseur est indisponible pour le moment.',
       );
     }
+
     const buffer = Buffer.from(await response.arrayBuffer());
     const responseContentType = response.headers
       .get('content-type')
@@ -303,10 +318,13 @@ export class SuperPdpIncomingInvoicesService {
     const isXml =
       responseContentType?.includes('xml') ||
       buffer.subarray(0, 5).toString().startsWith('<?xml');
-    if (!isPdf && !isXml)
+
+    if (!isPdf && !isXml) {
       throw new BadGatewayException(
         'SuperPDP a retourné un format de facture fournisseur non pris en charge.',
       );
+    }
+
     const baseName = (invoiceNumber ?? `facture-fournisseur-${invoiceId}`)
       .replace(/[^a-zA-Z0-9._-]/g, '_')
       .slice(0, 120);

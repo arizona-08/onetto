@@ -59,11 +59,13 @@ export class UserService {
                 select: { id: true },
               })
             : null;
+
           if (data.invitationToken && !invitation) {
             throw new BadRequestException(
               'Cette invitation est invalide, expirée ou destinée à une autre adresse.',
             );
           }
+
           const user = await prisma.user.create({
             data: {
               firstname: data.firstname,
@@ -90,6 +92,7 @@ export class UserService {
               where: { id: invitation.id, userId: null },
               data: { userId: user.id, acceptedAt: new Date() },
             });
+
             if (claimed.count !== 1) {
               throw new BadRequestException(
                 'Cette invitation a déjà été utilisée.',
@@ -126,6 +129,7 @@ export class UserService {
     if (!token || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) {
       throw new BadRequestException('Invitation invalide.');
     }
+
     const invitation = await this.prismaService.adminUserInvitation.findFirst({
       where: {
         tokenHash: this.hashVerificationToken(token),
@@ -139,9 +143,11 @@ export class UserService {
         discountPercent: true,
       },
     });
+
     if (!invitation) {
       throw new BadRequestException('Invitation invalide ou expirée.');
     }
+
     return invitation;
   }
 
@@ -318,6 +324,7 @@ export class UserService {
           'Cette adresse e-mail est déjà utilisée.',
         );
       }
+
       throw error;
     }
   }
@@ -335,6 +342,7 @@ export class UserService {
       user.password,
       data.currentPassword,
     );
+
     if (!currentPasswordIsValid) {
       throw new BadRequestException('Le mot de passe actuel est incorrect.');
     }

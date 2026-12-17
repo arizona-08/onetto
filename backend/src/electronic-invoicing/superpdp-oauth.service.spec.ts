@@ -252,6 +252,39 @@ describe('SuperPdpOAuthService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it('keeps the verified provider company ID while replacing OAuth credentials', async () => {
+    const upsert = jest.fn();
+    const service = new SuperPdpOAuthService(
+      { get: (name: string) => config[name as keyof typeof config] } as never,
+      {
+        electronicInvoicingOAuthState: {
+          findUnique: jest.fn().mockResolvedValue({
+            id: 'state-1', companyId: 'company-1', expiresAt: new Date(Date.now() + 60_000),
+          }),
+        },
+        company: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+        $transaction: async (callback: (tx: unknown) => Promise<void>) => callback({
+          company: { findUnique: jest.fn().mockResolvedValue({ status: 'ACTIVE' }) },
+          electronicInvoicingConnection: { upsert },
+          electronicInvoicingOAuthState: { delete: jest.fn() },
+        }),
+      } as never,
+      { encrypt: (value: string) => `encrypted-${value}` } as never,
+    );
+    jest.spyOn(service as never, 'exchangeCode').mockResolvedValue({
+      access_token: 'access', refresh_token: 'refresh',
+      expires_at: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    jest.spyOn(service as never, 'syncProviderConnection').mockResolvedValue({ providerCompanyId: '81590' });
+
+    await service.completeAuthorization({ code: 'code', state: 'state' });
+
+    expect(upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ status: 'VERIFYING' }),
+    }));
+    expect(upsert.mock.calls[0][0].update).not.toHaveProperty('providerCompanyId');
+  });
+
   describe('company identity verification', () => {
     const profile = {
       id: 42, number: '000000002', number_scheme: 'sandbox', env: 'sandbox',
@@ -298,6 +331,20 @@ describe('SuperPdpOAuthService', () => {
       }));
     });
 
+    it('allows reauthorization of the previously verified profile', async () => {
+      prisma.company.findUnique.mockResolvedValue({
+        status: 'ACTIVE', siren: '123456789', subjectToVat: false,
+        vatRegime: 'VAT_EXEMPTION', vatExigibility: 'UNKNOWN',
+        electronicInvoicingConnection: {
+          superPdpSandboxCompanyNumber: '000000002',
+          providerCompanyId: '42',
+        },
+      });
+
+      await expect(service.verifyConnection({ companyId: 'company-1', userId: 'u1' }))
+        .resolves.toEqual({ providerCompanyId: '42' });
+    });
+
     it.each([
       { number: '000000001' }, { number_scheme: 'fr_siren' }, { env: 'production' }, { number: undefined },
     ])('blocks mismatched or incomplete profiles: %j', async (difference) => {
@@ -308,6 +355,28 @@ describe('SuperPdpOAuthService', () => {
       }));
       expect(prisma.electronicInvoicingConnection.updateMany).not.toHaveBeenCalled();
       expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks a different provider profile even when the sandbox company number matches', async () => {
+      prisma.company.findUnique.mockResolvedValue({
+        status: 'ACTIVE', siren: '123456789', subjectToVat: false,
+        vatRegime: 'VAT_EXEMPTION', vatExigibility: 'UNKNOWN',
+        electronicInvoicingConnection: {
+          superPdpSandboxCompanyNumber: '000000002',
+          providerCompanyId: '81590',
+        },
+      });
+      request.mockResolvedValue({
+        ok: true,
+        json: async () => ({ ...profile, id: 87184 }),
+      } as Response);
+
+      await expect(service.verifyConnection({ companyId: 'company-1', userId: 'u1' }))
+        .rejects.toThrow('Le profil SuperPDP a changé (81590 → 87184)');
+      expect(prisma.electronicInvoicingConnection.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: 'ACTION_REQUIRED' }) }),
+      );
+      expect(prisma.electronicInvoicingConnection.updateMany).not.toHaveBeenCalled();
     });
 
     it('does not hand out an unverified token for invoice transmission', async () => {

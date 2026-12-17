@@ -85,6 +85,7 @@ export class S3StorageService {
   }) {
     const sha256 = this.sha256(input.content);
     const key = `companies/${input.companyId}/documents/${input.documentId}/rendered/${sha256}.pdf`;
+
     try {
       await this.client.send(
         new PutObjectCommand({
@@ -119,6 +120,7 @@ export class S3StorageService {
     contentType: string;
   }): Promise<void> {
     this.assertCompanyLogoKey(input.companyId, input.key);
+
     try {
       await this.client.send(
         new PutObjectCommand({
@@ -139,6 +141,7 @@ export class S3StorageService {
 
   async getCompanyLogo(companyId: string, key: string): Promise<Buffer> {
     this.assertCompanyLogoKey(companyId, key);
+
     try {
       const response = await this.client.send(
         new GetObjectCommand({
@@ -146,7 +149,11 @@ export class S3StorageService {
           Key: key,
         }),
       );
-      if (!response.Body) throw new Error('Objet vide');
+
+      if (!response.Body) {
+        throw new Error('Objet vide');
+      }
+
       return Buffer.from(await response.Body.transformToByteArray());
     } catch {
       throw new BadGatewayException(
@@ -157,6 +164,7 @@ export class S3StorageService {
 
   async deleteCompanyLogo(companyId: string, key: string): Promise<void> {
     this.assertCompanyLogoKey(companyId, key);
+
     try {
       await this.client.send(
         new DeleteObjectCommand({
@@ -185,19 +193,27 @@ export class S3StorageService {
       const response = await this.client.send(
         new GetObjectCommand({ Bucket: this.documentsBucket, Key: key }),
       );
-      if (!response.Body)
+
+      if (!response.Body) {
         throw new InternalServerErrorException(
           'Le stockage S3 ne contient aucun PDF.',
         );
+      }
+
       const content = Buffer.from(await response.Body.transformToByteArray());
+
       if (expectedSha256 && this.sha256(content) !== expectedSha256) {
         throw new InternalServerErrorException(
           'Le hash du PDF stocké ne correspond pas au document attendu.',
         );
       }
+
       return content;
     } catch (error) {
-      if (error instanceof InternalServerErrorException) throw error;
+      if (error instanceof InternalServerErrorException) {
+        throw error;
+      }
+
       throw new BadGatewayException(
         'Impossible de lire le PDF du document depuis le stockage.',
         error instanceof Error ? error.message : undefined,
@@ -227,7 +243,8 @@ export class S3StorageService {
       // before the DB transaction completed, rerunning the migration must not
       // create another retained object version.
       const existing = await this.existingArchiveMatches(key, sha256);
-      if (existing)
+
+      if (existing) {
         return {
           key,
           sha256,
@@ -235,6 +252,7 @@ export class S3StorageService {
           objectVersionId: null,
           evidenceKey,
         };
+      }
 
       operation =
         'écriture de l’objet avec chiffrement KMS et rétention Object Lock';
@@ -281,7 +299,10 @@ export class S3StorageService {
         evidenceKey,
       };
     } catch (error) {
-      if (error instanceof InternalServerErrorException) throw error;
+      if (error instanceof InternalServerErrorException) {
+        throw error;
+      }
+
       const awsError = error as {
         name?: string;
         message?: string;
@@ -314,20 +335,28 @@ export class S3StorageService {
           Key: key,
         }),
       );
-      if (!response.Body)
+
+      if (!response.Body) {
         throw new InternalServerErrorException(
           'L’archive S3 ne contient aucun fichier.',
         );
+      }
+
       const content = Buffer.from(await response.Body.transformToByteArray());
       const actualSha256 = this.sha256(content);
+
       if (expectedSha256 && actualSha256 !== expectedSha256) {
         throw new InternalServerErrorException(
           'Le hash de l’archive Factur-X ne correspond pas au document attendu.',
         );
       }
+
       return content;
     } catch (error) {
-      if (error instanceof InternalServerErrorException) throw error;
+      if (error instanceof InternalServerErrorException) {
+        throw error;
+      }
+
       throw new BadGatewayException(
         'Impossible de lire la facture Factur-X depuis l’archive sécurisée.',
         error instanceof Error ? error.message : undefined,
@@ -343,6 +372,7 @@ export class S3StorageService {
         ChecksumMode: 'ENABLED',
       }),
     );
+
     if (head.Metadata?.sha256 !== expectedSha256) {
       throw new InternalServerErrorException(
         'La vérification du hash S3 de la facture Factur-X a échoué.',
@@ -350,6 +380,7 @@ export class S3StorageService {
     }
 
     const stored = await this.getArchivedFacturX(key, expectedSha256);
+
     if (this.sha256(stored) !== expectedSha256) {
       throw new InternalServerErrorException(
         'La vérification du contenu S3 de la facture Factur-X a échoué.',
@@ -368,17 +399,23 @@ export class S3StorageService {
           Key: key,
         }),
       );
+
       if (head.Metadata?.sha256 !== expectedSha256) {
         throw new InternalServerErrorException(
           'Une archive S3 existante ne correspond pas au contenu Factur-X attendu.',
         );
       }
+
       await this.verifyArchivedFacturX(key, expectedSha256);
       return head.LastModified ?? new Date();
     } catch (error) {
       const status = (error as { $metadata?: { httpStatusCode?: number } })
         ?.$metadata?.httpStatusCode;
-      if (status === 404) return null;
+
+      if (status === 404) {
+        return null;
+      }
+
       throw error;
     }
   }
@@ -437,16 +474,25 @@ export class S3StorageService {
 
   private required(name: string): string {
     const value = this.config.get<string>(name);
-    if (!value)
+
+    if (!value) {
       throw new Error(
         `La variable d’environnement ${name} est requise pour l’archivage S3.`,
       );
+    }
+
     return value;
   }
 
   private parseRetentionMode(value: string): ObjectLockMode {
-    if (value === 'GOVERNANCE') return ObjectLockMode.GOVERNANCE;
-    if (value === 'COMPLIANCE') return ObjectLockMode.COMPLIANCE;
+    if (value === 'GOVERNANCE') {
+      return ObjectLockMode.GOVERNANCE;
+    }
+
+    if (value === 'COMPLIANCE') {
+      return ObjectLockMode.COMPLIANCE;
+    }
+
     throw new Error(
       'S3_ARCHIVE_RETENTION_MODE doit être GOVERNANCE ou COMPLIANCE.',
     );
@@ -454,9 +500,11 @@ export class S3StorageService {
 
   private parseRetentionDays(value: string): number {
     const days = Number(value);
+
     if (!Number.isInteger(days) || days <= 0) {
       throw new Error('S3_ARCHIVE_RETENTION_DAYS doit être un entier positif.');
     }
+
     return days;
   }
 }

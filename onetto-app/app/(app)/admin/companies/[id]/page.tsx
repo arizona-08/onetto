@@ -82,13 +82,12 @@ export default async function AdminCompanyPage({
   const company = response.data;
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
-        <div className="float-right">
-          <AdminCompanyRowActions company={company} />
-        </div>
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
+        <div className="float-right sm:hidden"><AdminCompanyRowActions company={company} presentation="menu" /></div>
+        <div className="float-right hidden sm:block"><AdminCompanyRowActions company={company} /></div>
         <p className="text-sm text-primary">{company.status}</p>
-        <h2 className="font-title text-2xl font-semibold">{company.name}</h2>
-        <p className="text-sm text-zinc-600">
+        <h2 className="break-words font-title text-xl font-semibold sm:text-2xl">{company.name}</h2>
+        <p className="break-words text-xs text-zinc-600 sm:text-sm">
           {company.siren} · {company.siret}
         </p>
         <p className="mt-3 text-sm">
@@ -101,7 +100,7 @@ export default async function AdminCompanyPage({
           </Link>
         </p>
       </section>
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
         <h3 className="font-semibold">Collaborateurs</h3>
         <AdminListControls
           path={path}
@@ -112,18 +111,19 @@ export default async function AdminCompanyPage({
           queryKey="collaboratorsQ"
           pageKey="collaboratorsPage"
         />
-        <ul className="mt-3 divide-y divide-zinc-100">
+        <ul className="mt-3 space-y-3">
           {company.companyUsers.items.length === 0 && (
             <li className="py-3 text-sm text-zinc-500">
               Aucun collaborateur trouvé.
             </li>
           )}
           {company.companyUsers.items.map((item) => (
-            <li key={item.id} className="py-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <span>
-                  {item.user.firstname} {item.user.lastname} · {item.role}
-                  {item.isHidden ? " · masqué" : ""}
+            <li key={item.id} className="min-w-0 rounded-ui-card border border-ui-border p-3 text-sm">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <span className="min-w-0 break-words">
+                  <strong className="block text-ui-text">{item.user.firstname} {item.user.lastname}</strong>
+                  <span className="text-xs text-ui-secondary">{item.role}{item.isHidden ? " · masqué" : ""}</span>
+                  <span className="block text-xs text-ui-secondary [overflow-wrap:anywhere]">{item.user.email}</span>
                 </span>
                 <AdminCollaboratorRowActions
                   collaborator={item}
@@ -134,7 +134,7 @@ export default async function AdminCompanyPage({
           ))}
         </ul>
       </section>
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+      <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
         <h3 className="font-semibold">Documents</h3>
         <p className="mt-1 text-sm text-zinc-500">
           Les documents émis sont conservés en lecture seule.
@@ -148,20 +148,17 @@ export default async function AdminCompanyPage({
           queryKey="documentsQ"
           pageKey="documentsPage"
         />
-        <ul className="mt-3 divide-y divide-zinc-100">
+        <ul className="mt-3 space-y-3">
           {company.documents.items.length === 0 && (
             <li className="py-3 text-sm text-zinc-500">
               Aucun document trouvé.
             </li>
           )}
           {company.documents.items.map((document) => (
-            <li key={document.id} className="py-2 text-sm">
-              {document.documentNumber ?? document.type} · {document.clientName}{" "}
-              ·{" "}
-              {document.totalPrice.toLocaleString("fr-FR", {
-                style: "currency",
-                currency: "EUR",
-              })}
+            <li key={document.id} className="min-w-0 rounded-ui-card border border-ui-border p-3 text-sm">
+              <strong className="block break-words text-ui-text">{document.documentNumber ?? document.type}</strong>
+              <span className="mt-1 block break-words text-xs text-ui-secondary">{document.clientName}</span>
+              <span className="mt-2 block font-semibold text-ui-text">{document.totalPrice.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}</span>
             </li>
           ))}
         </ul>

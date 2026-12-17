@@ -15,6 +15,7 @@ export class EstimateReminderNegotiationService {
     document: EstimateReminderDocument,
   ): Promise<string> {
     const frontendUrl = process.env.FRONTEND_URL;
+
     if (!frontendUrl) {
       throw new InternalServerErrorException(
         "L'URL de l'application cliente n'est pas configurée.",

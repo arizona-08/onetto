@@ -8,8 +8,11 @@ import { Pool } from 'pg';
 export class PrismaService extends PrismaClient {
   constructor(config: ConfigService) {
     const connectionString = config.get<string>('DATABASE_URL');
-    if (!connectionString)
+
+    if (!connectionString) {
       throw new Error('La variable DATABASE_URL est requise.');
+    }
+
     const pool = new Pool({ connectionString });
 
     const adapter = new PrismaPg(pool);

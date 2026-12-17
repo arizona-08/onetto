@@ -58,8 +58,8 @@ export default function AdminListControls({
   }
 
   return (
-    <div className="space-y-3 border-b border-zinc-100 px-5 py-4">
-      <form action={path} method="get" className="flex flex-wrap gap-2">
+    <div className="space-y-3 border-b border-zinc-100 px-4 py-4 sm:px-5">
+      <form action={path} method="get" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {Array.from(retainedParams).map(([key, value]) => (
           <input key={key} type="hidden" name={key} value={value} />
         ))}

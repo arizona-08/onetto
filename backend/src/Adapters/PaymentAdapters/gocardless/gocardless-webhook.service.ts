@@ -32,12 +32,15 @@ export class GoCardlessWebhookService {
 
     const events = webhook.events;
     let failed = false;
+
     for (const event of events) {
       try {
         const claim = await this.claimEvent(event.id);
+
         if (claim.state === 'completed') {
           continue;
         }
+
         if (claim.state === 'pending') {
           failed = true;
           continue;
@@ -59,6 +62,7 @@ export class GoCardlessWebhookService {
               await this.instalmentSchedulesHandler.handleWebhook(event);
               break;
           }
+
           const completed =
             await this.prismaService.processedWebhookEvents.updateMany({
               where: {
@@ -69,6 +73,7 @@ export class GoCardlessWebhookService {
               },
               data: { completedAt: new Date() },
             });
+
           if (completed.count !== 1) {
             throw new Error(`Webhook ${event.id}: réservation expirée.`);
           }
@@ -91,17 +96,20 @@ export class GoCardlessWebhookService {
             error,
           ),
         ).catch(() => false);
+
         if (tokenWasRevoked) {
           this.logger.warn(
             `Connexion GoCardless désactivée après le webhook ${event.id}: jeton inactif ou révoqué.`,
           );
         }
+
         this.logger.error(
           `Erreur lors du traitement de l'événement GoCardless ${event.id}`,
           error instanceof Error ? error.stack : error,
         );
       }
     }
+
     if (failed) {
       throw new ServiceUnavailableException(
         'Certains événements GoCardless n’ont pas pu être traités.',
@@ -133,6 +141,7 @@ export class GoCardlessWebhookService {
     | { state: 'pending' }
   > {
     const claimedAt = new Date();
+
     try {
       await this.prismaService.processedWebhookEvents.create({
         data: {
@@ -144,6 +153,7 @@ export class GoCardlessWebhookService {
       return { state: 'claimed', claimedAt };
     } catch (error) {
       const prismaError = error as { code?: unknown } | null;
+
       if (prismaError?.code === 'P2002') {
         const current =
           await this.prismaService.processedWebhookEvents.findUnique({
@@ -155,13 +165,18 @@ export class GoCardlessWebhookService {
             },
             select: { completedAt: true, claimedAt: true },
           });
-        if (current?.completedAt) return { state: 'completed' };
+
+        if (current?.completedAt) {
+          return { state: 'completed' };
+        }
+
         if (
           !current ||
           current.claimedAt > new Date(Date.now() - 15 * 60_000)
         ) {
           return { state: 'pending' };
         }
+
         const recovered =
           await this.prismaService.processedWebhookEvents.updateMany({
             where: {
@@ -176,6 +191,7 @@ export class GoCardlessWebhookService {
           ? { state: 'claimed', claimedAt }
           : { state: 'pending' };
       }
+
       throw error;
     }
   }

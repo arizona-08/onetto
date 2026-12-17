@@ -93,7 +93,7 @@ export default function UserManagement({ user }: { user: ManagedUser }) {
       {canManage && (
         <form
           onSubmit={saveProfile}
-          className="rounded-2xl border border-zinc-200 bg-white p-5"
+          className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5"
         >
           <h3 className="font-semibold">Informations personnelles</h3>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -137,7 +137,7 @@ export default function UserManagement({ user }: { user: ManagedUser }) {
             <button
               type="submit"
               disabled={isSaving}
-              className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
             >
               {isSaving ? "Enregistrement…" : "Enregistrer les modifications"}
             </button>
@@ -145,7 +145,7 @@ export default function UserManagement({ user }: { user: ManagedUser }) {
         </form>
       )}
       {canBan && (
-        <section className="rounded-2xl border border-zinc-200 bg-white p-5">
+        <section className="min-w-0 rounded-ui-card border border-ui-border bg-ui-surface p-4 sm:p-5">
           <h3 className="font-semibold">Accès au compte</h3>
           <p className="mt-2 text-sm text-zinc-600">
             {bannedAt
@@ -156,7 +156,7 @@ export default function UserManagement({ user }: { user: ManagedUser }) {
             type="button"
             onClick={changeBanState}
             disabled={isChangingBan}
-            className="mt-4 rounded-lg border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-50"
+            className="mt-4 w-full rounded-lg border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 disabled:opacity-50 sm:w-auto"
           >
             {isChangingBan
               ? "Mise à jour…"

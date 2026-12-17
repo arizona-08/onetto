@@ -109,6 +109,7 @@ export class GoCardlessInstalmentRetryService {
       user,
     );
     const capability = await this.getCapabilityForInstalment(instalment);
+
     if (!capability.canRetryManually || !instalment.providerPaymentId) {
       throw new BadRequestException(capability.message);
     }
@@ -132,6 +133,7 @@ export class GoCardlessInstalmentRetryService {
         manualRetryRequestedAt: new Date(),
       },
     });
+
     if (lock.count !== 1) {
       throw new BadRequestException(
         'Cette échéance est déjà en cours de traitement.',
@@ -139,6 +141,7 @@ export class GoCardlessInstalmentRetryService {
     }
 
     let payment: { charge_date?: string | null };
+
     try {
       // The GoCardless retry endpoint resubmits the existing Payment. It never
       // creates another Payment nor another Onetto instalment.
@@ -166,6 +169,7 @@ export class GoCardlessInstalmentRetryService {
         const current = await client.payments.find(
           instalment.providerPaymentId,
         );
+
         if (current?.status && current.status !== 'failed') {
           await this.prismaService.invoicePaymentInstalment.updateMany({
             where: {
@@ -179,6 +183,7 @@ export class GoCardlessInstalmentRetryService {
       } catch {
         // The provider may be unavailable; the reservation remains in place.
       }
+
       await this.invoicePaymentStatusService.refreshFromInstalment(
         instalment.invoiceInstalmentPlan.invoiceId,
       );
@@ -224,7 +229,10 @@ export class GoCardlessInstalmentRetryService {
         select: { instalmentNumber: true },
         orderBy: { instalmentNumber: 'asc' },
       });
-    if (!instalment) return false;
+
+    if (!instalment) {
+      return false;
+    }
 
     const capability = await this.getCapability(
       documentId,
@@ -247,6 +255,7 @@ export class GoCardlessInstalmentRetryService {
       instalment.invoiceInstalmentPlan.invoice.companyId,
     );
     const payment = await client.payments.find(instalment.providerPaymentId);
+
     if (!payment) {
       return this.unavailable('Le prélèvement GoCardless est introuvable.');
     }
@@ -256,9 +265,11 @@ export class GoCardlessInstalmentRetryService {
       client,
       instalment.providerPaymentId,
     );
+
     if (instalment.manualRetryRequestedAt && history.latestOutcome) {
       await this.reconcilePendingRetry(instalment, payment.status, history);
     }
+
     const details = {
       ...(nextChargeDate ? { nextChargeDate } : {}),
       ...(history.failureReason
@@ -268,6 +279,7 @@ export class GoCardlessInstalmentRetryService {
         ? { lastAttemptAt: history.lastAttemptAt }
         : {}),
     };
+
     if (instalment.manualRetryRequestedAt) {
       return {
         canRetryManually: false,
@@ -278,18 +290,21 @@ export class GoCardlessInstalmentRetryService {
           'Une nouvelle tentative est en cours de vérification par GoCardless.',
       };
     }
+
     if (instalment.instalmentStatus === 'SUCCESS') {
       return {
         ...this.unavailable('Cette échéance est déjà réglée.'),
         ...details,
       };
     }
+
     if (instalment.instalmentStatus === 'PAYMENT_IN_PROGRESS') {
       return {
         ...this.unavailable('Ce prélèvement est déjà en cours.'),
         ...details,
       };
     }
+
     if (payment.status !== 'failed') {
       return {
         canRetryManually: false,
@@ -325,6 +340,7 @@ export class GoCardlessInstalmentRetryService {
     const mandateId =
       payment.links?.mandate ??
       instalment.invoiceInstalmentPlan.providerMandateId;
+
     if (!mandateId) {
       return {
         canRetryManually: false,
@@ -335,6 +351,7 @@ export class GoCardlessInstalmentRetryService {
     }
 
     const mandate = await client.mandates.find(mandateId);
+
     if (!mandate || mandate.status !== 'active') {
       const mandateActionRequired =
         !mandate || INVALID_MANDATE_STATUSES.has(mandate.status ?? '');
@@ -375,10 +392,14 @@ export class GoCardlessInstalmentRetryService {
     let failureReason: string | undefined;
     let lastAttemptAt = '';
     let latestOutcome: PaymentHistory['latestOutcome'];
+
     for await (const event of client.events.all({
       payment: providerPaymentId,
     })) {
-      if (event.action === 'resubmission_requested') retryCount += 1;
+      if (event.action === 'resubmission_requested') {
+        retryCount += 1;
+      }
+
       if (
         (event.action === 'submitted' ||
           event.action === 'resubmission_requested') &&
@@ -387,6 +408,7 @@ export class GoCardlessInstalmentRetryService {
       ) {
         lastAttemptAt = event.created_at;
       }
+
       if (
         event.action === 'failed' &&
         event.created_at &&
@@ -398,6 +420,7 @@ export class GoCardlessInstalmentRetryService {
             'Le prélèvement a été refusé par la banque.')
           : undefined;
       }
+
       if (
         event.created_at &&
         event.action &&
@@ -418,6 +441,7 @@ export class GoCardlessInstalmentRetryService {
         };
       }
     }
+
     return {
       retryCount,
       ...(failureReason ? { failureReason } : {}),
@@ -432,8 +456,15 @@ export class GoCardlessInstalmentRetryService {
     history: PaymentHistory,
   ): Promise<void> {
     const outcome = history.latestOutcome;
-    if (!outcome || !instalment.manualRetryRequestedAt) return;
-    if (outcome.at < instalment.manualRetryRequestedAt) return;
+
+    if (!outcome || !instalment.manualRetryRequestedAt) {
+      return;
+    }
+
+    if (outcome.at < instalment.manualRetryRequestedAt) {
+      return;
+    }
+
     if (
       !paymentStatus ||
       ![
@@ -444,10 +475,17 @@ export class GoCardlessInstalmentRetryService {
         'confirmed',
         'paid_out',
       ].includes(paymentStatus)
-    )
+    ) {
       return;
-    if (paymentStatus === 'failed' && outcome.action !== 'failed') return;
-    if (paymentStatus === 'charged_back') return;
+    }
+
+    if (paymentStatus === 'failed' && outcome.action !== 'failed') {
+      return;
+    }
+
+    if (paymentStatus === 'charged_back') {
+      return;
+    }
 
     const status =
       paymentStatus === 'failed'
@@ -472,7 +510,11 @@ export class GoCardlessInstalmentRetryService {
           ...(status === 'SUCCESS' ? { paidAt: outcome.at } : {}),
         },
       });
-    if (updated.count !== 1) return;
+
+    if (updated.count !== 1) {
+      return;
+    }
+
     instalment.instalmentStatus = status;
     instalment.manualRetryRequestedAt = null;
     instalment.automaticRetryScheduled = automaticRetryScheduled;
@@ -521,12 +563,15 @@ export class GoCardlessInstalmentRetryService {
 
   private providerRejectionMessage(error: unknown): string {
     const reasons = this.providerErrorReasons(error);
+
     if (reasons.includes('mandate_is_inactive')) {
       return 'Le mandat bancaire n’est plus actif. Le client doit le réautoriser.';
     }
+
     if (reasons.includes('retry_failed')) {
       return 'GoCardless refuse cette nouvelle tentative. Le paiement peut ne plus être éligible ou avoir atteint sa limite de retries.';
     }
+
     return 'GoCardless refuse la nouvelle tentative de prélèvement. Vérifiez le paiement et le mandat.';
   }
 
@@ -578,6 +623,7 @@ export class GoCardlessInstalmentRetryService {
           },
         },
       });
+
     if (
       !instalment ||
       instalment.invoiceInstalmentPlan.invoice.type !== 'INVOICE'
@@ -586,12 +632,14 @@ export class GoCardlessInstalmentRetryService {
     }
 
     const company = instalment.invoiceInstalmentPlan.invoice.company;
+
     if (
       company.status !== 'ACTIVE' ||
       (company.ownerId !== user.id && company.companyUsers.length === 0)
     ) {
       throw new ForbiddenException('Vous n’avez pas accès à cette échéance.');
     }
+
     return instalment;
   }
 }

@@ -9,6 +9,7 @@ export type CreatePaymentLinkInput = {
   customer: {
     firstName?: string;
     lastName?: string;
+    companyName?: string;
     email: string;
     addressLine1?: string;
     city?: string;

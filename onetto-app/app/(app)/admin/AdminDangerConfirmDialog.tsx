@@ -42,7 +42,7 @@ export default function AdminDangerConfirmDialog({
         event.preventDefault();
         if (!isSubmitting) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-6 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-zinc-200 bg-white p-4 text-zinc-900 shadow-xl backdrop:bg-zinc-950/40 sm:p-6"
     >
       <h3 id={titleId} className="font-title text-lg font-semibold">
         {title}
@@ -72,12 +72,12 @@ export default function AdminDangerConfirmDialog({
           {error}
         </p>
       )}
-      <div className="mt-6 flex justify-end gap-3">
+      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
           type="button"
           onClick={onClose}
           disabled={isSubmitting}
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50"
+          className="w-full rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 disabled:opacity-50 sm:w-auto"
         >
           Annuler
         </button>
@@ -87,7 +87,7 @@ export default function AdminDangerConfirmDialog({
           disabled={
             isSubmitting || !understood || typedWord !== confirmationWord
           }
-          className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${tone === "danger" ? "bg-red-700" : "bg-primary"}`}
+          className={`w-full rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${tone === "danger" ? "bg-red-700" : "bg-primary"}`}
         >
           {isSubmitting ? "Traitement…" : actionLabel}
         </button>

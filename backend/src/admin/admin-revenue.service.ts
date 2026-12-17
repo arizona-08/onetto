@@ -33,12 +33,14 @@ export class AdminRevenueService {
           ? Date.UTC(year, month, 1)
           : today - ((now.getUTCDay() + 6) % 7) * 86_400_000;
     const dates: Date[] = [];
+
     if (period === 'year') {
       for (let index = 0; index <= month; index++) {
         dates.push(new Date(Date.UTC(year, index, 1)));
       }
     } else {
       const days = Math.floor((today - start) / 86_400_000);
+
       for (let index = 0; index <= days; index++) {
         dates.push(new Date(start + index * 86_400_000));
       }
@@ -48,12 +50,19 @@ export class AdminRevenueService {
       dates.map((date) => [this.bucket(date, period), 0]),
     );
     const end = now.getTime();
+
     for (const invoice of invoices) {
       const paidAt = invoice.paidAt * 1000;
-      if (paidAt < start || paidAt > end) continue;
+
+      if (paidAt < start || paidAt > end) {
+        continue;
+      }
+
       const key = this.bucket(new Date(paidAt), period);
-      if (amounts.has(key))
+
+      if (amounts.has(key)) {
         amounts.set(key, amounts.get(key)! + invoice.amount);
+      }
     }
 
     const formatter = new Intl.DateTimeFormat('fr-FR', {
@@ -85,9 +94,13 @@ export class AdminRevenueService {
     if (this.cachedInvoices && Date.now() < this.cacheExpiresAt) {
       return this.cachedInvoices;
     }
-    if (this.loadingInvoices) return this.loadingInvoices;
+
+    if (this.loadingInvoices) {
+      return this.loadingInvoices;
+    }
 
     this.loadingInvoices = this.loadInvoices();
+
     try {
       const invoices = await this.loadingInvoices;
       this.cachedInvoices = invoices;
@@ -100,6 +113,7 @@ export class AdminRevenueService {
 
   private async loadInvoices(): Promise<PaidInvoice[]> {
     const paid: PaidInvoice[] = [];
+
     for await (const invoice of this.stripe.invoices.list({
       status: 'paid',
       limit: 100,
@@ -108,6 +122,7 @@ export class AdminRevenueService {
         0,
         invoice.amount_paid - (invoice.amount_paid_off_stripe ?? 0),
       );
+
       if (
         invoice.currency !== 'eur' ||
         !invoice.parent?.subscription_details?.subscription ||
@@ -116,11 +131,13 @@ export class AdminRevenueService {
       ) {
         continue;
       }
+
       paid.push({
         paidAt: invoice.status_transitions.paid_at,
         amount: amountCollected,
       });
     }
+
     return paid;
   }
 }
