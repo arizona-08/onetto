@@ -1,4 +1,6 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Controller, Post, Req } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
+import type { Request } from 'express';
 import { SubscriptionWebhookService } from './subscription-webhook.service';
 
 @Controller('api/stripe/webhook')
@@ -8,7 +10,11 @@ export class SubscriptionWebhookController {
   ) {}
 
   @Post()
-  async handleStripeWebhook(@Body() body: any) {
-    await this.subscriptionWebhookService.handleWebhook(body);
+  async handleStripeWebhook(@Req() request: RawBodyRequest<Request>) {
+    const event = this.subscriptionWebhookService.verifyEvent(
+      request.rawBody,
+      request.headers['stripe-signature'],
+    );
+    await this.subscriptionWebhookService.handleWebhook(event);
   }
 }
