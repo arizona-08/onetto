@@ -19,7 +19,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "storage:migrate-factur-x": "tsx src/scripts/migrate-factur-x-to-s3.ts",
-    "storage:migrate-company-logos": "tsx src/scripts/migrate-company-logos-to-s3.ts"
+    "storage:migrate-company-logos": "tsx src/scripts/migrate-company-logos-to-s3.ts",
+    "projects:backfill": "tsx src/projects/project-creation/backfill-projects.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1123.0",

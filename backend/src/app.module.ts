@@ -18,6 +18,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { StorageModule } from './storage/storage.module';
 import { AdminModule } from './admin/admin.module';
 import { AccountClosureModule } from './account-closure/account-closure.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { AccountClosureModule } from './account-closure/account-closure.module';
     StorageModule,
     AdminModule,
     AccountClosureModule,
+    ProjectsModule,
     ScheduleModule.forRoot(),
   ],
   controllers: [AppController],

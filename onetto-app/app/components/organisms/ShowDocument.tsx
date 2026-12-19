@@ -693,6 +693,11 @@ function ShowDocument({ document }: ShowDocumentProps) {
               {document.contractPaymentPlan.cancelledAt ? "Projet annulé" : `Mandat : ${document.contractPaymentPlan.mandateStatus === "ACTIVE" ? "autorisé" : document.contractPaymentPlan.mandateStatus === "PENDING" ? "en cours" : document.contractPaymentPlan.mandateStatus === "REVOKED" ? "révoqué" : "à autoriser"}`}
             </span>
           </div>
+          {document.contractPaymentPlan.project && (
+            <Link href={`/projects/${document.contractPaymentPlan.project.id}`} className="mt-2 inline-flex text-sm font-semibold text-primary underline">
+              Suivre et facturer les étapes dans Mes projets
+            </Link>
+          )}
           {document.contractPaymentPlan.providerBillingRequestId && (!isAcceptedEstimate || document.contractPaymentPlan.mandateStatus !== "ACTIVE") && !document.contractPaymentPlan.cancelledAt && (
             <button type="button" disabled={isCheckingMandate} onClick={() => void checkContractMandate()} className="mt-2 text-sm font-medium text-primary underline disabled:opacity-50">
               {isCheckingMandate ? "Vérification…" : "Vérifier l’autorisation du mandat"}
@@ -729,7 +734,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                     {stage.payment?.status === "FAILED" && !stage.payment.automaticRetryScheduled && !stage.payment.manualRetryRequestedAt && !stage.payment.manualSettlementAt && (
                       <button type="button" onClick={() => void markStagePaidManually(stage.id)} className="block text-sm font-medium text-primary underline">Enregistrer un règlement manuel</button>
                     )}
-                    {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
+                    {!document.contractPaymentPlan?.project && stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && ["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
                       <button type="button" disabled={isSendingBlocked} onClick={() => void openStagePayment(stage.id)} className="block rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{document.contractPaymentPlan?.mandateStatus === "ACTIVE" ? "Déclencher le prélèvement" : "Vérifier le mandat et déclencher"}</button>
                     )}
                     {stage.invoice.invoiceStatus === "PENDING" && stage.invoice.deliveryState === "DELIVERED" && !stage.payment && !["ACTIVE", "PENDING"].includes(document.contractPaymentPlan?.mandateStatus ?? "") && (
@@ -738,7 +743,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
                     {(stage.invoice.deliveryState === "UNCERTAIN" || stage.invoice.deliveryState === "IN_PROGRESS") && (
                       <p className="text-xs text-amber-800">L’envoi de cette facture doit être vérifié avant de relancer le prélèvement.</p>
                     )}
-                    {(stage.invoice.invoiceStatus === "DRAFT" || stage.invoice.deliveryState === "FAILED") && !stage.payment && (
+                    {!document.contractPaymentPlan?.project && (stage.invoice.invoiceStatus === "DRAFT" || stage.invoice.deliveryState === "FAILED") && !stage.payment && (
                       <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
                         onClick={() => void prepareStageInvoice(stage.id)}
                         className="block rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary disabled:opacity-50">
@@ -746,6 +751,8 @@ function ShowDocument({ document }: ShowDocumentProps) {
                       </button>
                     )}
                   </div>
+                ) : document.contractPaymentPlan?.project ? (
+                  <Link href={`/projects/${document.contractPaymentPlan.project.id}`} className="mt-3 inline-flex text-sm font-semibold text-primary underline">Gérer cette étape</Link>
                 ) : (
                   <button type="button" disabled={preparingStageId !== null || isSendingBlocked}
                     onClick={() => void prepareStageInvoice(stage.id)}

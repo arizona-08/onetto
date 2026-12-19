@@ -3,7 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { GoCardlessOAuthService } from '../gocardless-oauth.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { WebhookHandlerInterface } from '../../Interfaces/WebhookHandler.interface';
-import { finalizePendingContractAcceptance } from 'src/documents/contract-acceptance';
+import { finalizePendingContractAcceptance } from 'src/documents/contract-plans/contract-acceptance';
 
 @Injectable()
 export class GoCardlessMandateWebhookHandler implements WebhookHandlerInterface {

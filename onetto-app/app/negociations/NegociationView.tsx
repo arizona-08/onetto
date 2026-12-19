@@ -17,6 +17,7 @@ import AcceptEstimateModal from "./AcceptEstimateModal";
 import CompanyLogo from "@/app/components/molecules/CompanyLogo";
 import { useToast } from "@/app/components/context/ToastContext";
 import NegotiationServices from "./NegotiationServices";
+import { PENDING_CONTRACT_NEGOTIATION_KEY } from "@/app/payment/callback/contract-flow-storage";
 
 type NegociationViewProps = { negociation: PublicNegociation; token: string };
 type NegociationStatus = PublicNegociation["status"];
@@ -153,7 +154,10 @@ export default function NegociationView({
       setStatus("ACCEPTED");
       setIsAuthorisationComplete(true);
     }
-    if (response.data.url) window.location.assign(response.data.url);
+    if (response.data.url) {
+      sessionStorage.setItem(PENDING_CONTRACT_NEGOTIATION_KEY, token);
+      window.location.assign(response.data.url);
+    }
     else if (response.data.message === "Le mandat est autorisé.") {
       setIsMandateActive(true);
       if (response.data.accepted || status === "ACCEPTED") setIsAuthorisationComplete(true);

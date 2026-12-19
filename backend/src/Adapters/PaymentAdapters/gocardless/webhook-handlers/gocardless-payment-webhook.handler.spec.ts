@@ -67,7 +67,9 @@ describe('GoCardlessPaymentWebhookHandler', () => {
     });
     matcher.matchPaymentAttemptStatus.mockReturnValue('SUCCESS');
     prisma.contractStagePayment.findFirst.mockResolvedValue(null);
-    prisma.$transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) => work(prisma));
+    prisma.$transaction.mockImplementation(
+      async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
+    );
     prisma.invoicePaymentInstalment.updateMany.mockResolvedValue({ count: 1 });
     prisma.payByBankPaymentAttempt.updateMany.mockResolvedValue({ count: 1 });
     handler = new GoCardlessPaymentWebhookHandler(
@@ -99,23 +101,78 @@ describe('GoCardlessPaymentWebhookHandler', () => {
 
   it('met à jour le paiement et la facture d’un acompte confirmé', async () => {
     client.payments.find.mockResolvedValue({
-      id: 'PM1', status: 'confirmed', amount: '3000', charge_date: '2026-11-20',
-      links: { mandate: 'MD1' }, metadata: { contract_stage_id: 'stage-1' },
+      id: 'PM1',
+      status: 'confirmed',
+      amount: '3000',
+      charge_date: '2026-11-20',
+      links: { mandate: 'MD1' },
+      metadata: { contract_stage_id: 'stage-1' },
     });
     prisma.contractStagePayment.findFirst.mockResolvedValue({
-      id: 'stage-payment-1', amountInCents: 3000, providerPaymentId: 'PM1',
+      id: 'stage-payment-1',
+      amountInCents: 3000,
+      providerPaymentId: 'PM1',
       stage: {
         invoice: { id: 'invoice-1' },
-        plan: { providerMandateId: 'MD1', estimate: { companyId: 'company-1' } },
+        plan: {
+          providerMandateId: 'MD1',
+          estimate: { companyId: 'company-1' },
+        },
       },
     });
-    prisma.companyPaymentAccount.findFirst.mockResolvedValue({ id: 'account-1' });
+    prisma.companyPaymentAccount.findFirst.mockResolvedValue({
+      id: 'account-1',
+    });
     await handler.handleWebhook(event);
-    expect(prisma.contractStagePayment.update).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: 'stage-payment-1' },
-      data: expect.objectContaining({ status: 'SUCCESS' }),
-    }));
-    expect(prisma.document.update).toHaveBeenCalledWith({ where: { id: 'invoice-1' }, data: { invoiceStatus: 'PAID' } });
+    expect(prisma.contractStagePayment.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'stage-payment-1' },
+        data: expect.objectContaining({ status: 'SUCCESS' }),
+      }),
+    );
+    expect(prisma.document.update).toHaveBeenCalledWith({
+      where: { id: 'invoice-1' },
+      data: { invoiceStatus: 'PAID' },
+    });
+  });
+
+  it('rattache aussi un prélèvement incertain qui a échoué chez GoCardless', async () => {
+    client.payments.find.mockResolvedValue({
+      id: 'PM1',
+      status: 'failed',
+      amount: '3000',
+      charge_date: '2026-11-20',
+      links: { mandate: 'MD1' },
+      metadata: { contract_stage_id: 'stage-1' },
+    });
+    prisma.contractStagePayment.findFirst.mockResolvedValue({
+      id: 'stage-payment-1',
+      status: 'UNCERTAIN',
+      amountInCents: 3000,
+      providerPaymentId: null,
+      stage: {
+        invoice: { id: 'invoice-1' },
+        plan: {
+          providerMandateId: 'MD1',
+          estimate: { companyId: 'company-1' },
+        },
+      },
+    });
+    prisma.companyPaymentAccount.findFirst.mockResolvedValue({
+      id: 'account-1',
+    });
+
+    await handler.handleWebhook({ ...event, action: 'failed' });
+
+    expect(prisma.contractStagePayment.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'stage-payment-1' },
+        data: expect.objectContaining({
+          providerPaymentId: 'PM1',
+          status: 'FAILED',
+        }),
+      }),
+    );
   });
 
   it('n’envoie pas deux reçus si une autre synchronisation a déjà gagné', async () => {

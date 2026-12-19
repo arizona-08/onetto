@@ -1,4 +1,18 @@
-function PaymentCallbackPage() {
+import ContractFlowReturn from './ContractFlowReturn';
+
+async function PaymentCallbackPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const billingRequestId = typeof params.billing_request_id === 'string' ? params.billing_request_id : null;
+  const billingRequestFlowId = typeof params.billing_request_flow_id === 'string' ? params.billing_request_flow_id : null;
+
+  if (billingRequestId && billingRequestFlowId) {
+    return <ContractFlowReturn billingRequestId={billingRequestId} billingRequestFlowId={billingRequestFlowId} />;
+  }
+
   return (
     <main className="grid min-h-screen place-items-center bg-zinc-50 p-6">
       <section className="max-w-md rounded-2xl border border-zinc-200 bg-white p-7 text-center">
