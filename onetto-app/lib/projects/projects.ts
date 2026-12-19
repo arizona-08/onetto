@@ -73,6 +73,13 @@ export function getProject(id: string, signal?: AbortSignal) {
   return apiClient<Project>(`api/projects/${encodeURIComponent(id)}`, { signal });
 }
 
+export function renameProject(id: string, title: string) {
+  return apiClient<{ id: string; title: string }>(`api/projects/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
 export function completeProjectStage(projectId: string, stageId: string) {
   return apiClient<{ completedAt: string }>(`api/projects/${encodeURIComponent(projectId)}/stages/${encodeURIComponent(stageId)}/complete`, { method: "POST" });
 }

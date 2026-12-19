@@ -19,6 +19,7 @@ import { ContractPaymentService } from './contract-payments/contract-payment.ser
 import { PublicContractController } from './contract-flow-return/public-contract.controller';
 import { ContractPaymentController } from './contract-payments/contract-payment.controller';
 import { ContractFlowReturnService } from './contract-flow-return/contract-flow-return.service';
+import { EstimateExpirationService } from './negotiations/estimate-expiration.service';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { ContractFlowReturnService } from './contract-flow-return/contract-flow-
     DocumentService,
     ContractPaymentService,
     ContractFlowReturnService,
+    EstimateExpirationService,
   ],
   exports: [ContractPaymentService],
 })

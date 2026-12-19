@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useToast } from "@/app/components/context/ToastContext";
-import { completeProjectStage, executeProjectStage, getProject, reconcileProjectStage, retryProjectStage, type Project, type ProjectStage } from "@/lib/projects/projects";
+import { completeProjectStage, executeProjectStage, getProject, reconcileProjectStage, renameProject, retryProjectStage, type Project, type ProjectStage } from "@/lib/projects/projects";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import ProjectStatusBadge from "../components/ProjectStatusBadge";
 import ProjectOverview from "../components/ProjectOverview";
 import ProjectMilestoneCard from "../components/ProjectMilestoneCard";
 import ProjectExecutionDialog from "../components/ProjectExecutionDialog";
+import ProjectTitleEditor from "../components/ProjectTitleEditor";
 
 export default function ProjectDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -36,7 +37,7 @@ export default function ProjectDetailsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal);
+    queueMicrotask(() => { if (!controller.signal.aborted) void load(controller.signal); });
     return () => controller.abort();
   }, [load]);
 
@@ -67,7 +68,7 @@ export default function ProjectDetailsPage() {
       <Link href="/projects" className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-ui-secondary hover:text-ui-primary"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Retour aux projets</Link>
       <header className="mb-6 mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-title text-2xl font-semibold text-ui-text sm:text-3xl">{project.title}</h1>
+          <ProjectTitleEditor title={project.title} canManage={Boolean(project.canManage)} busy={busy} onSave={(title) => perform(() => renameProject(project.id, title), "Nom du projet modifié.")} />
           <p className="mt-1 text-sm text-ui-secondary">{project.clientName} · Créé le {formatDate(project.createdAt)}</p>
           <Link href={`/documents/${project.estimateId}`} className="mt-2 inline-flex text-sm font-semibold text-ui-primary hover:underline">Devis {project.estimateNumber ?? "d’origine"} · version {project.estimateVersion}</Link>
         </div>

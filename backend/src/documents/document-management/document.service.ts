@@ -32,6 +32,10 @@ import { customerDetailsFromDocument } from 'src/Adapters/PaymentAdapters/gocard
 import { buildContractStages } from '../contract-plans/contract-payment-plan';
 import type { DepositPlanDto } from './dto/create-document.dto';
 import { assertValidDocumentLines } from './document-line-validation';
+import {
+  estimateExpirationCutoff,
+  expireUnansweredEstimate,
+} from '../negotiations/estimate-expiration.service';
 
 @Injectable()
 export class DocumentService {
@@ -1582,6 +1586,7 @@ export class DocumentService {
   }
 
   async getNegociationByToken(negociationToken: string) {
+    await expireUnansweredEstimate(this.prismaService, negociationToken);
     const negociation = await this.prismaService.estimateNegociation.findUnique(
       {
         where: { negociationToken },
@@ -1675,6 +1680,7 @@ export class DocumentService {
     proposedDeposits?: DepositPlanDto['deposits'],
     proposedBalanceCondition?: string,
   ) {
+    await expireUnansweredEstimate(this.prismaService, negociationToken);
     const pendingNegociation =
       await this.prismaService.estimateNegociation.findFirst({
         where: {
@@ -1684,6 +1690,7 @@ export class DocumentService {
             type: 'ESTIMATE',
             estimateStatus: 'SENT',
             isLastVersion: true,
+            paymentDueAt: { gte: estimateExpirationCutoff() },
             company: { status: 'ACTIVE' },
           },
         },
@@ -1742,7 +1749,12 @@ export class DocumentService {
         where: {
           negociationToken,
           status: 'PENDING',
-          document: { type: 'ESTIMATE', company: { status: 'ACTIVE' } },
+          document: {
+            type: 'ESTIMATE',
+            estimateStatus: 'SENT',
+            paymentDueAt: { gte: estimateExpirationCutoff() },
+            company: { status: 'ACTIVE' },
+          },
         },
         select: { id: true, documentId: true },
       });
@@ -1796,6 +1808,7 @@ export class DocumentService {
     negociationToken: string,
     status: 'ACCEPTED' | 'REJECTED',
   ) {
+    await expireUnansweredEstimate(this.prismaService, negociationToken);
     const result = await this.prismaService.$transaction(async (prisma) => {
       await prisma.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM "EstimateNegociation" WHERE "negociationToken" = ${negociationToken} FOR UPDATE
@@ -1808,6 +1821,7 @@ export class DocumentService {
             type: 'ESTIMATE',
             estimateStatus: 'SENT',
             isLastVersion: true,
+            paymentDueAt: { gte: estimateExpirationCutoff() },
             company: { status: 'ACTIVE' },
           },
         },
@@ -1886,6 +1900,7 @@ export class DocumentService {
   }
 
   async startContractAcceptance(negociationToken: string) {
+    await expireUnansweredEstimate(this.prismaService, negociationToken);
     return this.prismaService.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT id FROM "EstimateNegociation" WHERE "negociationToken" = ${negociationToken} FOR UPDATE
@@ -1903,6 +1918,7 @@ export class DocumentService {
             select: {
               type: true,
               estimateStatus: true,
+              paymentDueAt: true,
               isLastVersion: true,
               company: { select: { status: true } },
               contractPaymentPlan: {
@@ -1923,6 +1939,7 @@ export class DocumentService {
         negotiation?.status !== 'PENDING' ||
         estimate?.type !== 'ESTIMATE' ||
         estimate.estimateStatus !== 'SENT' ||
+        estimate.paymentDueAt < estimateExpirationCutoff() ||
         !estimate.isLastVersion ||
         estimate.company.status !== 'ACTIVE' ||
         !plan ||

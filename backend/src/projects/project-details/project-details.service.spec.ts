@@ -47,7 +47,7 @@ describe('ProjectDetailsService', () => {
       ],
     },
   };
-  const prisma = { project: { findFirst: jest.fn() } };
+  const prisma = { project: { findFirst: jest.fn(), updateMany: jest.fn() } };
   const access = { activeCompany: jest.fn() };
   const service = new ProjectDetailsService(prisma as never, access as never);
 
@@ -59,6 +59,7 @@ describe('ProjectDetailsService', () => {
       canManage: true,
     });
     prisma.project.findFirst.mockResolvedValue(project);
+    prisma.project.updateMany.mockResolvedValue({ count: 1 });
   });
 
   it('does not offer the next payment before the previous invoice has been issued', async () => {
@@ -93,5 +94,25 @@ describe('ProjectDetailsService', () => {
         where: { id: 'project-1', companyId: 'company-1' },
       }),
     );
+  });
+
+  it('renames a project within the managed company', async () => {
+    await expect(service.rename('project-1', '  Nouvelle cuisine  ', { id: 'owner-1' } as never))
+      .resolves.toEqual({ id: 'project-1', title: 'Nouvelle cuisine' });
+    expect(access.activeCompany).toHaveBeenCalledWith({ id: 'owner-1' }, true);
+    expect(prisma.project.updateMany).toHaveBeenCalledWith({
+      where: { id: 'project-1', companyId: 'company-1' },
+      data: { title: 'Nouvelle cuisine' },
+    });
+  });
+
+  it('rejects a blank name and a project outside the active company', async () => {
+    await expect(service.rename('project-1', '   ', { id: 'owner-1' } as never))
+      .rejects.toThrow('Le nom du projet doit contenir entre 1 et 120 caractères.');
+    expect(prisma.project.updateMany).not.toHaveBeenCalled();
+
+    prisma.project.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.rename('other-project', 'Cuisine', { id: 'owner-1' } as never))
+      .rejects.toThrow('Projet introuvable.');
   });
 });

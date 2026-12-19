@@ -42,6 +42,7 @@ import GoCardlessReconnectModal from "../molecules/GoCardlessReconnectModal";
 import { isGoCardlessAccessTokenInactive } from "@/lib/gocardless/access-token";
 import { apiClient } from "@/lib/api";
 import { Input } from "../ui/Field";
+import { getInvoiceDaysOverdue } from "./invoice-overdue";
 
 const statusMatcher: Record<string, { label: string; dotClassName: string }> = {
   DRAFT: { label: "Brouillon", dotClassName: "bg-zinc-400" },
@@ -482,18 +483,11 @@ function DocumentsTable({
     paymentDueAt: string,
     invoiceStatus: InvoiceStatus,
   ): string | undefined {
-    const dueDate = new Date(paymentDueAt);
-    const renderedDate = new Date(currentDate);
-
-    if (
-      renderedDate > dueDate &&
-      invoiceStatus !== "PAID" &&
-      invoiceStatus !== "PAID_MANUALLY"
-    ) {
-      const daysOverdue = Math.floor(
-        (renderedDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24),
-      );
-      return `En retard de ${daysOverdue} jours`;
+    if (invoiceStatus !== "PAID" && invoiceStatus !== "PAID_MANUALLY") {
+      const daysOverdue = getInvoiceDaysOverdue(paymentDueAt, currentDate);
+      if (daysOverdue > 0) {
+        return `En retard de ${daysOverdue} jour${daysOverdue > 1 ? "s" : ""}`;
+      }
     }
     return;
   }
@@ -1037,7 +1031,7 @@ function DocumentsTable({
                 status={getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus)}
                 issueLabel={getDocumentIssueLabel(document)}
                 contractLabel={getContractInvoiceLabel(document)}
-                paymentNote={createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null}
+                paymentNote={isInvoiceType ? createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null : null}
                 actions={renderDocumentActions(document)}
                 onCheck={() => handleCheckedDocumentByID(document.id)}
                 onToggleDetails={() => toggleInvoiceDetails(document.id)}
@@ -1056,7 +1050,7 @@ function DocumentsTable({
             onToggleDetails={toggleInvoiceDetails}
             issueLabel={getDocumentIssueLabel}
             contractLabel={getContractInvoiceLabel}
-            paymentNote={(document) => createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null}
+            paymentNote={(document) => isInvoiceType ? createPaymentNote(document.paymentDueAt, document.invoiceStatus) ?? null : null}
             status={(document) => getStatusPresentation(isInvoiceType ? document.invoiceStatus : document.estimateStatus)}
             actions={renderDocumentActions}
           />

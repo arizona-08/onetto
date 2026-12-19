@@ -8,6 +8,7 @@ import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
 import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
+import { getInvoiceDaysOverdue } from "./invoice-overdue";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -66,14 +67,14 @@ function DocumentCardMeta({ document, isInvoice, currentDate, contractLabel, pay
   const remainingEstimateInvoices = isInvoice ? null : getRemainingEstimateInvoices(document);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ui-secondary">
-      <span>Échéance le {formatDate(document.paymentDueAt)}</span>
+      <span>{isInvoice ? "Échéance le" : "Valable jusqu’au"} {formatDate(document.paymentDueAt)}</span>
       {document.invoicePaymentMode?.paymentMode === "INSTALMENTS" && (
         <span className="text-ui-primary">· {document.invoicePaymentMode.numberOfInstalments ? `Paiement en ${document.invoicePaymentMode.numberOfInstalments} fois` : "Paiement en plusieurs fois"}</span>
       )}
       {nextInstalment && (
         <span>
           · Prochaine : {formatDate(nextInstalment.dueDate)} ({nextInstalment.instalmentNumber}/{document.invoiceInstalmentPlan?.invoicePaymentInstalments.length})
-          {new Date(nextInstalment.dueDate) < new Date(currentDate) && <span className="ml-1 font-medium text-ui-danger">Échue</span>}
+          {getInvoiceDaysOverdue(nextInstalment.dueDate, currentDate) > 0 && <span className="ml-1 font-medium text-ui-danger">Échue</span>}
         </span>
       )}
       {contractLabel && <span className="font-medium text-ui-primary">· {contractLabel}</span>}

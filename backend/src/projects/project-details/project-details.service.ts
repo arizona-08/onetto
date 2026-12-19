@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { User } from 'src/types/extended-request.types';
 import { ProjectAccessService } from '../shared/project-access.service';
@@ -10,6 +10,21 @@ export class ProjectDetailsService {
     private readonly prisma: PrismaService,
     private readonly access: ProjectAccessService,
   ) {}
+
+  async rename(projectId: string, title: string, user: User) {
+    const company = await this.access.activeCompany(user, true);
+    const trimmedTitle = title?.trim();
+    if (!trimmedTitle || trimmedTitle.length > 120) {
+      throw new BadRequestException('Le nom du projet doit contenir entre 1 et 120 caractères.');
+    }
+
+    const updated = await this.prisma.project.updateMany({
+      where: { id: projectId, companyId: company.id },
+      data: { title: trimmedTitle },
+    });
+    if (updated.count !== 1) throw new NotFoundException('Projet introuvable.');
+    return { id: projectId, title: trimmedTitle };
+  }
 
   async get(projectId: string, user: User) {
     const company = await this.access.activeCompany(user);

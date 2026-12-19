@@ -8,6 +8,7 @@ import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
 import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
+import { getInvoiceDaysOverdue } from "./invoice-overdue";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -78,7 +79,7 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
               <>
                 <p className="whitespace-nowrap font-medium text-ui-text">{formatDate(nextDueDate)}</p>
                 {payment?.nextInstalment && <p className="text-xs text-ui-secondary">Échéance {payment.nextInstalment.instalmentNumber}/{payment.instalments?.length}</p>}
-                {new Date(nextDueDate) < new Date(currentDate) && <p className="text-xs text-ui-danger">Échue</p>}
+                {getInvoiceDaysOverdue(nextDueDate, currentDate) > 0 && <p className="text-xs text-ui-danger">Échue</p>}
               </>
             ) : <span aria-label="Aucune échéance à venir">—</span>}
           </td>
@@ -128,7 +129,7 @@ export default function DocumentTableView(props: DocumentTableViewProps) {
             <th className="w-12 px-4 py-4"><input type="checkbox" aria-label="Sélectionner tous les documents de cette page" checked={props.allChecked} onChange={props.onCheckAll} className="h-4 w-4 rounded border-ui-border accent-ui-primary" /></th>
             <th className="px-4 py-4 font-semibold">{props.isInvoice ? "Facture" : "Devis"}</th>
             <th className="px-4 py-4 font-semibold">Client</th>
-            <th className="px-4 py-4 font-semibold">Date d’échéance</th>
+            <th className="px-4 py-4 font-semibold">{props.isInvoice ? "Date d’échéance" : "Valable jusqu’au"}</th>
             <th className="px-4 py-4 font-semibold">Montant</th>
             {props.isInvoice && <th className="px-4 py-4 font-semibold">Paiement</th>}
             {props.isInvoice && <th className="px-4 py-4 font-semibold">Prochaine échéance</th>}
