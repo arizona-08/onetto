@@ -90,6 +90,7 @@ export type Document = {
   } | null;
   contractPaymentPlan?: {
     id: string;
+    project?: { id: string } | null;
     authorizationToken?: string;
     totalAmountInCents: number;
     acceptedAt?: string | null;

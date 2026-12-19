@@ -7,7 +7,7 @@ import { GoCardlessOAuthService } from '../gocardless-oauth.service';
 import { $Enums } from '@prisma/client';
 import { GoCardlessClient } from 'gocardless-nodejs';
 import { NotificationsService } from 'src/notifications/notifications.service';
-import { finalizePendingContractAcceptance } from 'src/documents/contract-acceptance';
+import { finalizePendingContractAcceptance } from 'src/documents/contract-plans/contract-acceptance';
 
 @Injectable()
 export class GoCardlessBillingRequestWebhookHandler implements WebhookHandlerInterface {

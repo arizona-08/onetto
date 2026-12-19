@@ -69,7 +69,6 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
         }
         return;
       }
-      if (contractPayment.status === 'UNCERTAIN' && payment.status === 'failed') return;
       const plan = contractPayment.stage.plan;
       const account = await this.prismaService.companyPaymentAccount.findFirst({
         where: {

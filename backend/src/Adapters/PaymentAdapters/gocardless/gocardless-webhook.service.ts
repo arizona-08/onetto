@@ -24,12 +24,6 @@ export class GoCardlessWebhookService {
   ) {}
 
   async redirectWebhookToHandler(webhook: GoCardlessWebhookDto): Promise<void> {
-    console.log(
-      'Redirecting GoCardless webhook to the appropriate handler:',
-      webhook,
-    );
-    // Implement the logic to redirect the webhook to the correct handler based on the event type
-
     const events = webhook.events;
     let failed = false;
 

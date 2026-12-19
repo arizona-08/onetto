@@ -211,6 +211,7 @@ model Company {
   receivedElectronicInvoices     ReceivedElectronicInvoice[]
   electronicReportingSubmissions ElectronicReportingSubmission[]
   notifications                   AppNotification[]
+  projects                        Project[]
 }
 
 model CompanyLogo {
@@ -529,6 +530,7 @@ model ContractPaymentPlan {
   mandateStatus           ContractMandateStatus     @default(NOT_REQUESTED)
   cancelledAt             DateTime?
   stages                  ContractPaymentStage[]
+  project                 Project?
 
   @@index([providerBillingRequestId])
 }
@@ -553,9 +555,25 @@ model ContractPaymentStage {
   invoiceId        String?                @unique
   invoice          Document?              @relation("ContractStageInvoice", fields: [invoiceId], references: [id], onDelete: Restrict)
   cancelledAt      DateTime?
+  completedAt      DateTime?
+  completedByUserId String?
   payment          ContractStagePayment?
 
   @@unique([planId, sequence])
+}
+
+model Project {
+  id         String              @id @default(uuid())
+  companyId  String
+  planId     String              @unique
+  title      String
+  createdAt  DateTime            @default(now())
+  cancelledAt DateTime?
+
+  company    Company             @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  plan       ContractPaymentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
 }
 
 enum ContractStageKind {

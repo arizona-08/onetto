@@ -23,7 +23,7 @@ describe('SubscriptionWebhookService — mail d’upgrade admin', () => {
   };
   const service = new SubscriptionWebhookService(
     prisma as never,
-    { getOrThrow: () => 'sk_test_example' } as never,
+    { getOrThrow: () => 'sk_test_example', get: () => 'whsec_test' } as never,
     mail as never,
   );
   const stripe = Reflect.get(service, 'stripe') as Stripe;
@@ -213,7 +213,7 @@ describe('SubscriptionWebhookService — invitation Pro', () => {
   };
   const service = new SubscriptionWebhookService(
     prisma as never,
-    { getOrThrow: () => 'sk_test_example' } as never,
+    { getOrThrow: () => 'sk_test_example', get: () => 'whsec_test' } as never,
     {} as never,
   );
   const stripe = Reflect.get(service, 'stripe') as Stripe;

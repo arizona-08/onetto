@@ -24,11 +24,6 @@ export class UserController {
     return this.userService.getInvitation(token);
   }
 
-  @Get('all')
-  async findAll() {
-    return this.userService.findAll();
-  }
-
   @Post('create')
   async create(@Body() body: CreateUserDto) {
     return this.userService.create(body);

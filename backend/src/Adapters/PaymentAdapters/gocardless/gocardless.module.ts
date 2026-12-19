@@ -12,6 +12,7 @@ import { GoCardlessOAuthService } from './gocardless-oauth.service';
 import { GoCardlessStatusMatcherService } from './gocardless-status-matcher.service';
 import { GoCardlessInstalmentSchedulesWebhookHandler } from './webhook-handlers/gocardless-instalment-schedules-webhook.handler';
 import { GoCardlessWebhookService } from './gocardless-webhook.service';
+import { GoCardlessWebhookVerifier } from './gocardless-webhook-verifier.service';
 import { GoCardlessBillingRequestWebhookHandler } from './webhook-handlers/gocardless-billing-request-webhook.handler';
 import { InvoicePaymentStatusModule } from 'src/invoice-payments/invoice-payment-status.module';
 import { PlanAccessModule } from 'src/plan-access/plan-access.module';
@@ -40,6 +41,7 @@ import { NotificationsModule } from 'src/notifications/notifications.module';
     GoCardlessSubscriptionWebhookHandler,
     GoCardlessBillingRequestWebhookHandler,
     GoCardlessWebhookService,
+    GoCardlessWebhookVerifier,
     GoCardlessOAuthService,
     GoCardlessStatusMatcherService,
     GoCardlessInstalmentRetryService,

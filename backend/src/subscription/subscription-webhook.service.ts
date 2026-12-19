@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { $Enums } from '@prisma/client';
 import Stripe from 'stripe';
@@ -9,6 +14,7 @@ import { MailService } from 'src/mail/mail.service';
 export class SubscriptionWebhookService {
   private readonly logger = new Logger(SubscriptionWebhookService.name);
   private readonly stripe: Stripe;
+  private readonly webhookSecret: string | undefined;
 
   constructor(
     private readonly prismaService: PrismaService,
@@ -18,6 +24,29 @@ export class SubscriptionWebhookService {
     this.stripe = new Stripe(
       configService.getOrThrow<string>('STRIPE_SECRET_KEY'),
     );
+    this.webhookSecret = configService.get<string>('STRIPE_WEBHOOK_SECRET');
+  }
+
+  verifyEvent(
+    rawBody: Buffer | undefined,
+    signature: string | string[] | undefined,
+  ): Stripe.Event {
+    if (!this.webhookSecret) {
+      throw new ServiceUnavailableException('Webhook Stripe non configuré.');
+    }
+    if (!rawBody || typeof signature !== 'string' || !signature) {
+      throw new UnauthorizedException('Signature Stripe manquante.');
+    }
+
+    try {
+      return this.stripe.webhooks.constructEvent(
+        rawBody,
+        signature,
+        this.webhookSecret,
+      );
+    } catch {
+      throw new UnauthorizedException('Signature Stripe invalide.');
+    }
   }
 
   async handleWebhook(body: unknown): Promise<void> {

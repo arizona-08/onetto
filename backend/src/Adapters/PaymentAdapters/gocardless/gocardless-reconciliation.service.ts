@@ -108,7 +108,7 @@ export class GoCardlessReconciliationService {
       },
     });
 
-    if (!stage?.payment?.providerPaymentId) {
+    if (!stage?.payment) {
       throw new NotFoundException(
         'Aucun prélèvement GoCardless connu pour ce jalon.',
       );
@@ -141,13 +141,73 @@ export class GoCardlessReconciliationService {
       throw new BadRequestException('Le compte GoCardless est introuvable.');
     }
 
+    let providerPaymentId = stage.payment.providerPaymentId;
+    if (!providerPaymentId && stage.payment.status === 'UNCERTAIN') {
+      const mandateId = stage.plan.providerMandateId;
+      if (!mandateId) {
+        throw new ConflictException(
+          'Le mandat de ce prélèvement doit être vérifié.',
+        );
+      }
+
+      const client = await this.oauth.getClientForCompany(
+        stage.plan.estimate.companyId,
+      );
+      const matchingPayments: string[] = [];
+      for await (const payment of client.payments.all({
+        mandate: mandateId,
+        created_at: {
+          gte: new Date(
+            stage.payment.requestedAt.getTime() - 60_000,
+          ).toISOString(),
+        },
+      })) {
+        if (payment.metadata?.contract_stage_id !== stageId) continue;
+        if (
+          payment.links?.mandate !== mandateId ||
+          Number(payment.amount) !== stage.payment.amountInCents
+        ) {
+          throw new ConflictException(
+            'Un prélèvement GoCardless incohérent a été trouvé pour cette étape.',
+          );
+        }
+        if (!payment.id) {
+          throw new ConflictException(
+            'Un prélèvement sans identifiant doit être vérifié manuellement.',
+          );
+        }
+        matchingPayments.push(payment.id);
+        if (matchingPayments.length > 1) {
+          throw new ConflictException(
+            'Plusieurs prélèvements correspondent à cette étape. Vérification manuelle nécessaire.',
+          );
+        }
+      }
+      providerPaymentId = matchingPayments[0] ?? null;
+      if (!providerPaymentId) {
+        await this.prisma.contractStagePayment.update({
+          where: { id: stage.payment.id },
+          data: { lastReconciledAt: new Date() },
+        });
+        throw new ConflictException(
+          'Aucun prélèvement correspondant trouvé. Le paiement reste bloqué pour éviter un doublon.',
+        );
+      }
+    }
+
+    if (!providerPaymentId) {
+      throw new ConflictException(
+        'Ce prélèvement doit être vérifié avant toute nouvelle action.',
+      );
+    }
+
     await this.paymentHandler.handleWebhook({
       id: `manual-reconcile-${stage.payment.id}`,
       created_at: new Date().toISOString(),
       resource_type: 'payments',
       action: 'created',
       organisation_id: organisationId,
-      links: { payment: stage.payment.providerPaymentId },
+      links: { payment: providerPaymentId },
       details: {},
       metadata: {},
       resource_metadata: {},
