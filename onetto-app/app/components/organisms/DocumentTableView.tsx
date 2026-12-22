@@ -8,7 +8,7 @@ import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
 import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
-import { getInvoiceDaysOverdue } from "./invoice-overdue";
+import { getUnpaidPaymentDaysOverdue } from "./invoice-overdue";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -79,7 +79,7 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
               <>
                 <p className="whitespace-nowrap font-medium text-ui-text">{formatDate(nextDueDate)}</p>
                 {payment?.nextInstalment && <p className="text-xs text-ui-secondary">Échéance {payment.nextInstalment.instalmentNumber}/{payment.instalments?.length}</p>}
-                {getInvoiceDaysOverdue(nextDueDate, currentDate) > 0 && <p className="text-xs text-ui-danger">Échue</p>}
+                {getUnpaidPaymentDaysOverdue(nextDueDate, currentDate, document.invoiceStatus === "DRAFT" ? "DRAFT" : payment?.nextInstalment?.instalmentStatus ?? document.invoiceStatus) > 0 && <p className="text-xs text-ui-danger">Échue</p>}
               </>
             ) : <span aria-label="Aucune échéance à venir">—</span>}
           </td>

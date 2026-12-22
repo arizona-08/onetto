@@ -19,3 +19,14 @@ export function getInvoiceDaysOverdue(dueDate: string, currentDate: string): num
   const currentDay = Date.UTC(today.year, today.month - 1, today.day);
   return Math.max(0, Math.round((currentDay - dueDay) / dayInMilliseconds));
 }
+
+export function getUnpaidPaymentDaysOverdue(
+  dueDate: string,
+  currentDate: string,
+  paymentStatus: string,
+): number {
+  if (["DRAFT", "SUCCESS", "PAID", "PAID_MANUALLY", "PAYMENT_IN_PROGRESS"].includes(paymentStatus)) {
+    return 0;
+  }
+  return getInvoiceDaysOverdue(dueDate, currentDate);
+}

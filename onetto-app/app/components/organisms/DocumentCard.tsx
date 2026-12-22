@@ -8,7 +8,7 @@ import { formatCurrency, formatDate } from "@/shared/utils";
 import InvoicePaymentDetails, { PaymentGauge } from "./InvoicePaymentDetails";
 import { getInvoicePaymentSummary } from "./invoice-payment-summary";
 import { formatRemainingEstimateInvoices, getRemainingEstimateInvoices } from "./remaining-estimate-invoices";
-import { getInvoiceDaysOverdue } from "./invoice-overdue";
+import { getUnpaidPaymentDaysOverdue } from "./invoice-overdue";
 
 type StatusPresentation = { label: string; dotClassName: string };
 
@@ -74,7 +74,7 @@ function DocumentCardMeta({ document, isInvoice, currentDate, contractLabel, pay
       {nextInstalment && (
         <span>
           · Prochaine : {formatDate(nextInstalment.dueDate)} ({nextInstalment.instalmentNumber}/{document.invoiceInstalmentPlan?.invoicePaymentInstalments.length})
-          {getInvoiceDaysOverdue(nextInstalment.dueDate, currentDate) > 0 && <span className="ml-1 font-medium text-ui-danger">Échue</span>}
+          {getUnpaidPaymentDaysOverdue(nextInstalment.dueDate, currentDate, document.invoiceStatus === "DRAFT" ? "DRAFT" : nextInstalment.instalmentStatus) > 0 && <span className="ml-1 font-medium text-ui-danger">Échue</span>}
         </span>
       )}
       {contractLabel && <span className="font-medium text-ui-primary">· {contractLabel}</span>}
