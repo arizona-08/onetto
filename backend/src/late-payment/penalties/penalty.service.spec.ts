@@ -123,6 +123,24 @@ describe('Pénalités B2B', () => {
     await expect(act('CLAIM')).rejects.toThrow();
     expect({ ...d, lateEvents: [] }).toEqual(invoice());
   });
+  it('contrôle le solde à chaque date pour un règlement saisi après un complément', async () => {
+    const { act, d, get } = setup();
+    await act('CLAIM');
+    jest.setSystemTime(new Date('2026-10-04T10:00Z'));
+    await act('SETTLE', { day: get().day, cents: 100 });
+    jest.setSystemTime(new Date('2026-10-05T10:00Z'));
+    await act('CLAIM');
+    await expect(
+      act('SETTLE', { day: '2026-10-02', cents: 1 }),
+    ).rejects.toThrow(/solde/);
+    const payment = { day: '2026-10-03', cents: 4240 };
+    await expect(act('SETTLE', payment)).rejects.toThrow(/2026-10-04/);
+    await act('REVERSE', { reference: d.lateEvents[1].id });
+    await expect(act('SETTLE', payment)).resolves.toMatchObject({
+      collected: 4240,
+      outstanding: 240,
+    });
+  });
   it('sépare le principal du règlement des frais', async () => {
     const { act, get, d } = setup();
     await act('CLAIM');

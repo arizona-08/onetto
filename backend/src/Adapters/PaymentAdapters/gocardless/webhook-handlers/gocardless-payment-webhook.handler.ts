@@ -42,22 +42,23 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
     }
 
     const contractStageId = payment.metadata?.contract_stage_id;
-    const contractPayment = await this.prismaService.contractStagePayment.findFirst({
-      where: {
-        OR: [
-          { providerPaymentId: paymentId },
-          ...(contractStageId ? [{ stageId: contractStageId }] : []),
-        ],
-      },
-      include: {
-        stage: {
-          include: {
-            invoice: true,
-            plan: { include: { estimate: { select: { companyId: true } } } },
+    const contractPayment =
+      await this.prismaService.contractStagePayment.findFirst({
+        where: {
+          OR: [
+            { providerPaymentId: paymentId },
+            ...(contractStageId ? [{ stageId: contractStageId }] : []),
+          ],
+        },
+        include: {
+          stage: {
+            include: {
+              invoice: true,
+              plan: { include: { estimate: { select: { companyId: true } } } },
+            },
           },
         },
-      },
-    });
+      });
     if (contractPayment) {
       if (contractPayment.manualSettlementAt) {
         if (['confirmed', 'paid_out'].includes(payment.status as string)) {
@@ -65,7 +66,9 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
             where: { id: contractPayment.id },
             data: { needsAccountingReview: true },
           });
-          throw new ConflictException('Ce prélèvement est encaissé chez GoCardless alors que la facture est réglée manuellement. Vérification nécessaire.');
+          throw new ConflictException(
+            'Ce prélèvement est encaissé chez GoCardless alors que la facture est réglée manuellement. Vérification nécessaire.',
+          );
         }
         return;
       }
@@ -77,33 +80,64 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
           providerAccountId: webhookEvent.organisation_id,
         },
       });
-      if (!account || !plan.providerMandateId || payment.links?.mandate !== plan.providerMandateId ||
+      if (
+        !account ||
+        !plan.providerMandateId ||
+        payment.links?.mandate !== plan.providerMandateId ||
         Number(payment.amount) !== contractPayment.amountInCents ||
-        (contractPayment.providerPaymentId && contractPayment.providerPaymentId !== paymentId)) {
-        throw new ConflictException('Paiement contractuel GoCardless incohérent.');
+        (contractPayment.providerPaymentId &&
+          contractPayment.providerPaymentId !== paymentId)
+      ) {
+        throw new ConflictException(
+          'Paiement contractuel GoCardless incohérent.',
+        );
       }
-      const status = ['confirmed', 'paid_out'].includes(payment.status as string)
-        ? 'SUCCESS' as const
+      const status = ['confirmed', 'paid_out'].includes(
+        payment.status as string,
+      )
+        ? ('SUCCESS' as const)
         : ['failed', 'charged_back'].includes(payment.status as string)
-          ? 'FAILED' as const
-          : payment.status === 'cancelled' ? 'CANCELLED' as const
-            : payment.status === 'submitted' ? 'IN_PROGRESS' as const : 'PENDING' as const;
-      const invoiceStatus = status === 'SUCCESS' ? 'PAID' as const
-        : status === 'FAILED' || status === 'CANCELLED' ? 'REJECTED' as const
-          : 'PAYMENT_IN_PROGRESS' as const;
+          ? ('FAILED' as const)
+          : payment.status === 'cancelled'
+            ? ('CANCELLED' as const)
+            : payment.status === 'submitted'
+              ? ('IN_PROGRESS' as const)
+              : ('PENDING' as const);
+      const invoiceStatus =
+        status === 'SUCCESS'
+          ? ('PAID' as const)
+          : status === 'FAILED' || status === 'CANCELLED'
+            ? ('REJECTED' as const)
+            : ('PAYMENT_IN_PROGRESS' as const);
       await this.prismaService.$transaction(async (tx) => {
         await tx.contractStagePayment.update({
           where: { id: contractPayment.id },
           data: {
             providerPaymentId: paymentId,
             status,
-            chargeDate: payment.charge_date ? new Date(`${payment.charge_date}T12:00:00Z`) : null,
-            failureReason: status === 'FAILED' ? String(webhookEvent.details?.description ?? 'Prélèvement échoué').slice(0, 500) : null,
-            ...(webhookEvent.action === 'failed' ? { automaticRetryScheduled: webhookEvent.details?.will_attempt_retry === true } :
-              status !== 'FAILED' ? { automaticRetryScheduled: false } : {}),
+            chargeDate: payment.charge_date
+              ? new Date(`${payment.charge_date}T12:00:00Z`)
+              : null,
+            failureReason:
+              status === 'FAILED'
+                ? (typeof webhookEvent.details?.description === 'string'
+                    ? webhookEvent.details.description
+                    : 'Prélèvement échoué'
+                  ).slice(0, 500)
+                : null,
+            ...(webhookEvent.action === 'failed'
+              ? {
+                  automaticRetryScheduled:
+                    webhookEvent.details?.will_attempt_retry === true,
+                }
+              : status !== 'FAILED'
+                ? { automaticRetryScheduled: false }
+                : {}),
             manualRetryRequestedAt: null,
-            ...(contractPayment.status === 'SUCCESS' && (status === 'FAILED' || status === 'CANCELLED')
-              ? { needsAccountingReview: true } : {}),
+            ...(contractPayment.status === 'SUCCESS' &&
+            (status === 'FAILED' || status === 'CANCELLED')
+              ? { needsAccountingReview: true }
+              : {}),
           },
         });
         if (contractPayment.stage.invoice) {
@@ -570,49 +604,42 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
         paymentStatus,
       );
 
-    const existingPaymentAttempt =
-      await this.prismaService.payByBankPaymentAttempt.findUnique({
+    const attempts = this.prismaService.payByBankPaymentAttempt;
+    const identity = {
+      providerReference: billingRequestId,
+      providerPaymentId: paymentId,
+    };
+    const { count } = await attempts.createMany({
+      skipDuplicates: true,
+      data: {
+        ...identity,
+        payByBankPaymentId,
+        effectiveDate,
+        paymentStatus: mappedStatus,
+      },
+    });
+    if (!count) {
+      // Un autre événement a pu créer la tentative avec un état différent.
+      const existing = await attempts.findUniqueOrThrow({
         where: {
-          providerReference_providerPaymentId: {
-            providerReference: billingRequestId,
-            providerPaymentId: paymentId,
-          },
+          providerReference_providerPaymentId: identity,
+          payByBankPaymentId,
         },
       });
-
-    if (
-      !this.canUpdateStatus(existingPaymentAttempt?.paymentStatus, mappedStatus)
-    )
-      return;
-
-    const paymentAttempt =
-      await this.prismaService.payByBankPaymentAttempt.upsert({
-        where: {
-          providerReference_providerPaymentId: {
-            providerReference: billingRequestId,
-            providerPaymentId: paymentId,
-          },
-        },
-        update: {
-          effectiveDate,
-          paymentStatus: mappedStatus,
-        },
-        create: {
-          payByBankPaymentId: payByBankPaymentId,
-          providerReference: billingRequestId,
-          providerPaymentId: paymentId,
-          effectiveDate,
-          paymentStatus: mappedStatus,
-        },
-      });
+      return this.syncKnownPaymentAttemptStatus(
+        existing,
+        paymentStatus,
+        effectiveDay,
+      );
+    }
 
     await this.invoicePaymentStatusService.refreshFromPaymentAttempt(
-      paymentAttempt.payByBankPaymentId,
+      payByBankPaymentId,
       mappedStatus === 'SUCCESS',
     );
     if (mappedStatus === 'PAYMENT_IN_PROGRESS') {
       await this.invoicePaymentStatusService.notifyPaymentSubmittedForPayByBankPayment(
-        paymentAttempt.payByBankPaymentId,
+        payByBankPaymentId,
       );
     }
   }

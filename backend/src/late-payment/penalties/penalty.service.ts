@@ -63,15 +63,9 @@ export class PenaltyService {
             : undefined;
           const date = a.day ?? s.day;
           const cents = actionAmount(a, s);
-          if (
-            date > s.day ||
-            date < today(d.sentAt!) ||
-            (a.action === 'SETTLE' &&
-              date <
-                [...s.history].reverse().find((e) => e.action === 'CLAIM')!
-                  .effectiveDay)
-          )
+          if (date > s.day || date < today(d.sentAt!))
             throw new BadRequestException('Date de règlement invalide.');
+          if (a.action === 'SETTLE') validateSettlement(s, date, cents);
           const key = randomUUID();
           const seller =
             a.action === 'CLAIM'
@@ -190,4 +184,27 @@ export function actionAmount(a: ActionDto, s: Summary) {
         return a.cents;
   }
   throw new BadRequestException('Action ou montant non autorisé.');
+}
+
+// Une saisie rétroactive doit laisser un solde positif ou nul chaque jour,
+// y compris après les règlements déjà saisis à des dates ultérieures.
+function validateSettlement(s: Summary, date: string, cents: number) {
+  const reversed = new Set(
+    s.history.filter((e) => e.action === 'REVERSE').map((e) => e.reference),
+  );
+  const changes = new Map([[date, -cents]]);
+  for (const e of s.history) {
+    if (e.action !== 'CLAIM' && e.action !== 'SETTLE') continue;
+    if (reversed.has(e.id)) continue;
+    const delta = e.action === 'CLAIM' ? e.cents : -e.cents;
+    changes.set(e.effectiveDay, (changes.get(e.effectiveDay) ?? 0) + delta);
+  }
+  let balance = 0;
+  for (const day of [...changes.keys()].sort()) {
+    balance += changes.get(day)!;
+    if (balance < 0)
+      throw new BadRequestException(
+        'Le règlement dépasse le solde des frais réclamés au ' + day + '.',
+      );
+  }
 }

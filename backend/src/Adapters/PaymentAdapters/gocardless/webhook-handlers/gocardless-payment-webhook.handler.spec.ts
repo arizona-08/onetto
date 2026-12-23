@@ -44,7 +44,8 @@ describe('GoCardlessPaymentWebhookHandler', () => {
       findUnique: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
-      upsert: jest.fn(),
+      createMany: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
     },
     payByBankPayment: { findUnique: jest.fn() },
   };
@@ -77,6 +78,52 @@ describe('GoCardlessPaymentWebhookHandler', () => {
       matcher as never,
       prisma as never,
       invoiceStatus as never,
+    );
+  });
+
+  it('ne signale qu’une soumission lors de deux créations concurrentes', async () => {
+    const attempts = prisma.payByBankPaymentAttempt;
+    matcher.matchPaymentAttemptStatus.mockReturnValue('PAYMENT_IN_PROGRESS');
+    attempts.createMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    attempts.findUniqueOrThrow.mockResolvedValue({
+      id: 'attempt',
+      payByBankPaymentId: 'pbb',
+      paymentStatus: 'PAYMENT_IN_PROGRESS',
+    });
+    const submit = () =>
+      handler.syncPaymentAttemptStatus('BR', 'pbb', 'PM', 'submitted');
+    await Promise.all([submit(), submit()]);
+    expect(
+      invoiceStatus.notifyPaymentSubmittedForPayByBankPayment,
+    ).toHaveBeenCalledTimes(1);
+    expect(invoiceStatus.refreshFromPaymentAttempt).toHaveBeenCalledTimes(1);
+    expect(attempts.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('conserve la confirmation arrivée en concurrence avec la soumission', async () => {
+    const attempts = prisma.payByBankPaymentAttempt;
+    attempts.createMany.mockResolvedValue({ count: 0 });
+    attempts.findUniqueOrThrow.mockResolvedValue({
+      id: 'attempt',
+      payByBankPaymentId: 'pbb',
+      paymentStatus: 'PAYMENT_IN_PROGRESS',
+    });
+    await handler.syncPaymentAttemptStatus(
+      'BR',
+      'pbb',
+      'PM',
+      'confirmed',
+      '2026-10-02',
+    );
+    expect(attempts.updateMany).toHaveBeenCalledWith({
+      where: { id: 'attempt', paymentStatus: 'PAYMENT_IN_PROGRESS' },
+      data: { paymentStatus: 'SUCCESS', effectiveDate: new Date('2026-10-02') },
+    });
+    expect(invoiceStatus.refreshFromPaymentAttempt).toHaveBeenCalledWith(
+      'pbb',
+      true,
     );
   });
 
@@ -266,7 +313,7 @@ describe('GoCardlessPaymentWebhookHandler', () => {
     prisma.payByBankPayment.findUnique.mockResolvedValue(null);
 
     await expect(handler.handleWebhook(event)).resolves.toBeUndefined();
-    expect(prisma.payByBankPaymentAttempt.upsert).not.toHaveBeenCalled();
+    expect(prisma.payByBankPaymentAttempt.createMany).not.toHaveBeenCalled();
   });
 
   it('est idempotent et ne régresse pas un statut terminal sur un événement tardif', async () => {
