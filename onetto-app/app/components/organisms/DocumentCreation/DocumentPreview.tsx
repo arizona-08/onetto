@@ -1,5 +1,6 @@
 "use client";
 
+import { FeePreview } from "@/app/components/late-payment/FeeSettings";
 import { Client, DepositPlanInput, DocumentDates, ServiceLineItem } from "@/app/types";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import { Landmark } from "lucide-react";
@@ -15,6 +16,7 @@ interface DocumentPreviewProps {
   lineItems: ServiceLineItem[];
   documentDates: DocumentDates;
   creationDate: string;
+  lateTerms?: string | null;
   documentNumber?: string | null;
   paymentMode?: "ONE_TIME" | "INSTALMENTS";
   numberOfInstalments?: 2 | 3;
@@ -30,6 +32,7 @@ function DocumentPreview({
   lineItems,
   documentDates,
   creationDate,
+  lateTerms,
   documentNumber,
   paymentMode = "ONE_TIME",
   numberOfInstalments = 2,
@@ -193,6 +196,14 @@ function DocumentPreview({
             </section>
           )}
 
+          {client?.clientType === "BUSINESS" && activeCompany &&
+            [client.country, activeCompany.country].every(country =>
+              ["FR", "FRA", "FRANCE"].includes(country?.trim().toUpperCase() ?? "")
+            ) && (lateTerms ? (
+              <p className="mt-4 text-xs text-ui-secondary">{lateTerms}</p>
+            ) : (
+              <FeePreview key={activeCompany.id} id={activeCompany.id} />
+            ))}
           <footer className="mt-7 grid gap-6 border-t border-zinc-200 pt-5 md:grid-cols-[1.1fr,0.9fr]">
             <section>
               <div className="mb-3 flex items-center gap-2 font-title font-semibold">

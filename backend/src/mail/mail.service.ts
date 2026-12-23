@@ -884,6 +884,28 @@ export class MailService {
     }
   }
 
+  async sendPenaltyStatement(to: string, content: Buffer) {
+    const text =
+      'Vous trouverez en pièce jointe le décompte daté des frais de retard. Le règlement de ces frais est distinct de celui de la facture. Tenez compte des versements effectués depuis cette date.';
+    await this.sendMail({
+      to,
+      subject: 'Décompte des pénalités de retard',
+      text,
+      html: this.createEmailLayout({
+        badge: 'DÉCOMPTE',
+        title: 'Frais de retard',
+        greeting: 'Bonjour,',
+        message: text,
+        details: '',
+        footer: 'Onetto',
+        note: 'Contactez votre fournisseur pour les modalités de règlement.',
+      }),
+      attachments: [
+        { filename: 'decompte.pdf', content, contentType: 'application/pdf' },
+      ],
+    });
+  }
+
   private createReminderTemplate(
     input: ReminderMailInput,
     content: ReturnType<MailService['getReminderContent']>,

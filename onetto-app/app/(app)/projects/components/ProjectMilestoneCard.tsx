@@ -1,5 +1,6 @@
 "use client";
 
+import Fees from "@/app/components/late-payment/Fees";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -48,6 +49,7 @@ export default function ProjectMilestoneCard({ stage, busy, onComplete, onExecut
       </div>
       {expanded && <div className="mt-4 space-y-4 border-t border-ui-border pt-4 text-sm">
         <p className="text-ui-secondary">Condition contractuelle : {stage.triggerCondition}</p>
+        {stage.invoice?.lateTerms && <Fees id={stage.invoice.id} />}
         {stage.invoice && <p>Facture : <Link className="font-semibold text-ui-primary hover:underline" href={`/documents/${stage.invoice.id}`}>{stage.invoice.documentNumber ?? "Voir la facture"}</Link>{stage.invoice.sentAt ? ` · émise le ${formatDate(stage.invoice.sentAt)}` : " · non émise"}</p>}
         {stage.payment && <div className="space-y-1 text-ui-secondary">
           <p>Prélèvement : {paymentLabels[stage.payment.status] ?? "À vérifier"}</p>

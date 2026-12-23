@@ -81,6 +81,12 @@ describe('GoCardlessPaymentWebhookHandler', () => {
   });
 
   it('synchronise un Payment Pay by Bank déjà associé à une tentative', async () => {
+    client.payments.find.mockResolvedValueOnce({
+      id: 'PM1',
+      status: 'confirmed',
+      charge_date: '2026-08-19',
+      links: {},
+    });
     prisma.payByBankPaymentAttempt.findFirst.mockResolvedValue({
       id: 'attempt-1',
       payByBankPaymentId: 'pbb-1',
@@ -91,7 +97,7 @@ describe('GoCardlessPaymentWebhookHandler', () => {
 
     expect(prisma.payByBankPaymentAttempt.updateMany).toHaveBeenCalledWith({
       where: { id: 'attempt-1', paymentStatus: 'PENDING' },
-      data: { paymentStatus: 'SUCCESS' },
+      data: { effectiveDate: new Date('2026-08-19'), paymentStatus: 'SUCCESS' },
     });
     expect(invoiceStatus.refreshFromPaymentAttempt).toHaveBeenCalledWith(
       'pbb-1',

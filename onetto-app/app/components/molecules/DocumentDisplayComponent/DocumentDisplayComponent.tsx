@@ -293,6 +293,7 @@ function DocumentDisplayComponent({ document }: DocumentDisplayComponentProps) {
             </div>
           </div>
 
+          {document.lateTerms && <p className="mt-4 text-xs text-ui-secondary">{document.lateTerms}</p>}
           <footer className="mt-7 grid gap-6 border-t border-zinc-200 pt-5 md:grid-cols-[1.1fr,0.9fr]">
             <section>
               <div className="mb-3 flex items-center gap-2 font-title font-semibold">

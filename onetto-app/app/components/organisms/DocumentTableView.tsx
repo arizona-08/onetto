@@ -1,5 +1,6 @@
 "use client";
 
+import FeeIndicator from "../late-payment/FeeIndicator";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -69,6 +70,7 @@ function DocumentTableRow({ document, props }: { document: Document; props: Docu
         </td>
         <td className="px-4 py-4">
           <p className="whitespace-nowrap font-medium text-ui-text">{formatDate(document.paymentDueAt)}</p>
+          <FeeIndicator document={document} />
           {props.paymentNote(document) && <p className="text-xs text-ui-danger">{props.paymentNote(document)}</p>}
         </td>
         <td className="whitespace-nowrap px-4 py-4 font-semibold text-ui-text">{formatCurrency(document.totalPrice)}</td>

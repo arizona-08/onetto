@@ -50,14 +50,9 @@ export class NotificationsService {
     );
     await Promise.all(
       recipients.map(async (user) => {
-        const notification = await this.prisma.appNotification.upsert({
-          where: {
-            userId_deduplicationKey: {
-              userId: user.id,
-              deduplicationKey: input.deduplicationKey,
-            },
-          },
-          create: {
+        const { count } = await this.prisma.appNotification.createMany({
+          skipDuplicates: true,
+          data: {
             userId: user.id,
             companyId: input.companyId,
             type: input.type,
@@ -67,10 +62,9 @@ export class NotificationsService {
             deduplicationKey: input.deduplicationKey,
             metadata: input.metadata,
           },
-          update: {},
         });
 
-        if (notification.createdAt.getTime() + 1_000 < Date.now()) {
+        if (count === 0) {
           return;
         }
 

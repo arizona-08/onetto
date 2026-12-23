@@ -6,6 +6,10 @@ jest.mock('./gocardless-oauth.service', () => ({
 import { GoCardlessReconciliationService } from './gocardless-reconciliation.service';
 
 describe('GoCardlessReconciliationService', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   const instalment = (id: string, dueDate: string) => ({
     id,
     providerPaymentId: null as string | null,
@@ -115,6 +119,7 @@ describe('GoCardlessReconciliationService', () => {
   });
 
   it('associe un paiement manquant par montant et date uniques, puis synchronise son statut', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-02'));
     // The first lookup checks whether the ID is already bound elsewhere.
     prisma.invoicePaymentInstalment.findUnique
       .mockResolvedValueOnce(null)
@@ -140,6 +145,10 @@ describe('GoCardlessReconciliationService', () => {
     expect(handler.syncInstalmentStatus).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'one' }),
       'confirmed',
+      undefined,
+      false,
+      undefined,
+      '2026-11-01',
     );
     expect(invoiceStatus.refreshFromInstalment).toHaveBeenCalledWith(
       'invoice-1',
@@ -189,6 +198,10 @@ describe('GoCardlessReconciliationService', () => {
     expect(handler.syncInstalmentStatus).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'one' }),
       'charged_back',
+      undefined,
+      false,
+      undefined,
+      '2026-11-01',
     );
   });
 
@@ -310,6 +323,7 @@ describe('GoCardlessReconciliationService', () => {
         payByBankPaymentId: 'payment-1',
       }),
       'confirmed',
+      undefined,
     );
     expect(invoiceStatus.refreshFromPaymentAttempt).toHaveBeenCalledWith(
       'payment-1',

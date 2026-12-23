@@ -164,6 +164,7 @@ enum SubscriptionPlan {
 }
 
 model Company {
+  lateCustomBps Int?
   id                        String            @id @default(uuid())
   ownerId                   String
   name                      String
@@ -363,6 +364,12 @@ enum CompanyUserRole {
 }
 
 model Document {
+  lateTerms String?
+  lateBps Int?
+  lateDue DateTime?
+  lateFee Int?
+  manualPaidAt DateTime?
+  lateEvents LateEvent[]
   id                      String                            @id @default(uuid())
   type                    DocumentType                      @default(ESTIMATE)
   companyId               String
@@ -718,6 +725,7 @@ enum InvoicePaymentStatus {
 }
 
 model PayByBankPaymentAttempt {
+  effectiveDate DateTime?
   id String @id @default(uuid())
 
   payByBankPaymentId String
@@ -783,6 +791,7 @@ model InvoiceInstalmentPlan {
 }
 
 model InvoicePaymentInstalment {
+  effectiveDate DateTime?
   id String @id @default(uuid())
 
   invoiceInstalmentPlanId String
@@ -1124,4 +1133,42 @@ enum ReminderType {
   INSTALMENT_MANDATE_AFTER_ISSUE
   INSTALMENT_MANDATE_BEFORE_AUTHORIZATION_DEADLINE
   INSTALMENT_PAYMENT_OVERDUE
+}
+
+model LateRate {
+  semester DateTime @id @db.Date
+  ecbBps Int
+  legalBps Int
+  ecbSource String
+  legalSource String
+  createdAt DateTime @default(now())
+}
+
+enum LateAction {
+  CLAIM
+  WAIVE
+  SETTLE
+  REVERSE
+  CREDIT
+  PARTIAL
+  EXCLUDE
+  EMAIL
+}
+
+model LateEvent {
+  id String @id @default(uuid())
+  invoiceId String
+  invoice Document @relation(fields:[invoiceId], references:[id], onDelete:Restrict)
+  actorId String
+  action LateAction
+  cents Int
+  effectiveDay String
+  note String?
+  method String?
+  reference String?
+  revision String
+  statement Json?
+  createdAt DateTime @default(now())
+  @@unique([invoiceId,revision])
+  @@index([invoiceId,createdAt])
 }

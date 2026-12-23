@@ -1,5 +1,6 @@
 "use client";
 
+import FeeSettings from "@/app/components/late-payment/FeeSettings";
 import CreateCompanyForm from "@/app/components/molecules/Forms/CreateCompanyForm";
 import {
   getCompany,
@@ -290,6 +291,7 @@ function MyCompanyPage() {
 
           {company.status !== "CLOSED" && (
             <>
+            <FeeSettings key={company.id} id={company.id} />
             <CompanyLogoSettings companyId={company.id} updatedAt={company.logoUpdatedAt} onUpdated={(logoUpdatedAt) => setCompany((current) => current ? { ...current, logoUpdatedAt } : current)} />
             <section className="mt-6">
               <h2 className="font-title text-xl font-semibold text-zinc-900">

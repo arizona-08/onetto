@@ -1,5 +1,6 @@
 "use client";
 
+import FeeIndicator from "../late-payment/FeeIndicator";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -83,6 +84,7 @@ function DocumentCardMeta({ document, isInvoice, currentDate, contractLabel, pay
           · {formatRemainingEstimateInvoices(remainingEstimateInvoices)}
         </span>
       )}
+      <FeeIndicator document={document} />
       {paymentNote && <span className="font-medium text-ui-danger">· {paymentNote}</span>}
     </div>
   );

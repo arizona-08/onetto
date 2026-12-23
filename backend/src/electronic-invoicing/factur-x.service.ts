@@ -443,6 +443,7 @@ export class FacturXService {
       /[^A-Za-z0-9+\-./]/gu,
       '',
     );
+    const { lateTerms } = document as { lateTerms?: string | null };
     const paymentDueDate = document.paymentDueAt.toISOString().slice(0, 10);
     const issueDate =
       document.sentAt?.toISOString().slice(0, 10) ??
@@ -664,7 +665,9 @@ export class FacturXService {
         profile === 'peppol'
           ? [
               {
-                note: `Paiement à échéance le ${paymentDueDate}. Pénalités de retard : taux de refinancement de la BCE majoré de 10 points. Pas d’escompte pour paiement anticipé.`,
+                note: lateTerms
+                  ? `Paiement à échéance le ${paymentDueDate}. ${lateTerms}`
+                  : `Paiement à échéance le ${paymentDueDate}. Pénalités de retard : taux de refinancement de la BCE majoré de 10 points. Pas d’escompte pour paiement anticipé.`,
               },
             ]
           : [
@@ -674,7 +677,9 @@ export class FacturXService {
               },
               {
                 subject_code: 'PMD',
-                note: 'En cas de retard de paiement, des pénalités sont exigibles au taux de refinancement de la BCE majoré de 10 points.',
+                note:
+                  lateTerms?.replace(' Pas d’escompte pour paiement anticipé.', '') ??
+                  'En cas de retard de paiement, des pénalités sont exigibles au taux de refinancement de la BCE majoré de 10 points.',
               },
               {
                 subject_code: 'AAB',

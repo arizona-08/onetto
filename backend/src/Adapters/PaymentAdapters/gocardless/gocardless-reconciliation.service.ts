@@ -323,6 +323,7 @@ export class GoCardlessReconciliationService {
         await this.paymentHandler.syncKnownPaymentAttemptStatus(
           { ...attempt, payByBankPaymentId: payment.id },
           providerPayment.status as string,
+          providerPayment.charge_date,
         );
       }
 
@@ -451,6 +452,10 @@ export class GoCardlessReconciliationService {
     await this.paymentHandler.syncInstalmentStatus(
       instalment,
       payment.status as string,
+      undefined,
+      false,
+      undefined,
+      payment.charge_date,
     );
   }
 
@@ -599,6 +604,10 @@ export class GoCardlessReconciliationService {
             invoiceInstalmentPlan: { invoiceId: plan.invoiceId },
           },
           payment.status as string,
+          undefined,
+          false,
+          undefined,
+          payment.charge_date,
         );
       }
     }

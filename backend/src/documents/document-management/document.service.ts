@@ -1,3 +1,6 @@
+import { feeIndicators } from 'src/late-payment/calculation/list';
+import { snapshotTerms } from 'src/late-payment/settings/snapshot';
+import { publicStatements } from 'src/late-payment/statements/public-statements';
 import {
   BadRequestException,
   ConflictException,
@@ -624,6 +627,7 @@ export class DocumentService {
             type: 'INVOICE',
             isFromEstimate: true,
             sourceDocumentId: document.id,
+            lateTerms: document.lateTerms,
             estimateStatus: 'ACCEPTED',
             invoiceStatus: 'DRAFT',
             companyId,
@@ -722,6 +726,7 @@ export class DocumentService {
         const documents = await this.prismaService.document.findMany({
           where,
           include: {
+            _count: { select: { lateEvents: { where: { action: 'CLAIM' } } } },
             services: withServices,
             invoicePaymentMode: true,
             invoicePaymentLinks: {
@@ -779,8 +784,16 @@ export class DocumentService {
           take: pageSize,
         });
 
-        return {
+        const fees = await feeIndicators(
+          this.prismaService,
+          companyId,
           documents,
+        );
+        return {
+          documents: documents.map((d) => ({
+            ...d,
+            lateTotal: fees.get(d.id),
+          })),
           pagination: {
             page: currentPage,
             pageSize,
@@ -801,6 +814,7 @@ export class DocumentService {
           { id: 'desc' },
         ],
         include: {
+          _count: { select: { lateEvents: { where: { action: 'CLAIM' } } } },
           services: withServices,
           invoicePaymentMode: true,
           invoicePaymentLinks: {
@@ -2701,7 +2715,11 @@ export class DocumentService {
     type: 'INVOICE' | 'ESTIMATE';
     versionNumber: number;
     versionGroupId: string | null;
-  }): Promise<{ documentNumber: string; sentAt: Date }> {
+  }): Promise<{
+    documentNumber: string;
+    sentAt: Date;
+    lateTerms?: string | null;
+  }> {
     return this.prismaService.$transaction(async (tx) => {
       const current = await tx.document.findUniqueOrThrow({
         where: { id: document.id },
@@ -2723,6 +2741,7 @@ export class DocumentService {
 
         return {
           documentNumber: current.documentNumber,
+          lateTerms: current.lateTerms,
           sentAt: current.sentAt,
         };
       }
@@ -2791,6 +2810,9 @@ export class DocumentService {
         );
       }
 
+      const snapshot = await snapshotTerms(tx, current, sentAt);
+      const lateTerms = snapshot?.lateTerms ?? null;
+
       const claimed = await tx.document.updateMany({
         where: {
           id: current.id,
@@ -2802,6 +2824,7 @@ export class DocumentService {
             : { estimateStatus: 'DRAFT' }),
         },
         data: {
+          ...snapshot,
           documentNumber,
           sentAt,
           deliveryState: 'IN_PROGRESS',
@@ -2815,7 +2838,7 @@ export class DocumentService {
         throw new ConflictException('Un envoi est déjà en cours.');
       }
 
-      return { documentNumber, sentAt };
+      return { documentNumber, sentAt, lateTerms };
     });
   }
 
@@ -3156,12 +3179,47 @@ export class DocumentService {
         where: { accessToken: accessToken },
         include: {
           invoice: {
-            include: {
-              services: true,
-              invoicePaymentMode: true,
+            select: {
+              id: true,
+              type: true,
+              sentAt: true,
+              documentNumber: true,
+              paymentDueAt: true,
+              totalPrice: true,
+              totalPriceExcludingTax: true,
+              lateEvents: {
+                where: {
+                  action: { in: ['CLAIM', 'REVERSE', 'SETTLE', 'WAIVE'] },
+                },
+                select: {
+                  id: true,
+                  statement: true,
+                  reference: true,
+                  cents: true,
+                  action: true,
+                },
+                orderBy: { createdAt: 'asc' },
+              },
+              services: {
+                select: {
+                  id: true,
+                  description: true,
+                  quantity: true,
+                  unit: true,
+                  taxRate: true,
+                  totalPrice: true,
+                },
+              },
+              invoicePaymentMode: { select: { paymentMode: true } },
               invoiceInstalmentPlan: {
-                include: {
+                select: {
                   invoicePaymentInstalments: {
+                    select: {
+                      instalmentNumber: true,
+                      amountInCents: true,
+                      dueDate: true,
+                      instalmentStatus: true,
+                    },
                     orderBy: { instalmentNumber: 'asc' },
                   },
                 },
@@ -3216,7 +3274,9 @@ export class DocumentService {
           )
         : null;
 
+    const { lateEvents = [], ...invoice } = publicAccess.invoice;
     return {
+      fees: publicStatements(lateEvents),
       paymentLink: instalmentFlow
         ? instalmentFlow.url
         : oneTimeFlow
@@ -3227,7 +3287,7 @@ export class DocumentService {
             : null,
       paymentMessage: instalmentFlow?.message ?? oneTimeFlow?.message,
       expiresAt: publicAccess.expiresAt,
-      document: publicAccess.invoice,
+      document: invoice,
     };
   }
 
@@ -3408,7 +3468,7 @@ export class DocumentService {
       }
 
       const document = await this.prismaService.document.findUnique({
-        where: { id: documentId },
+        where: { id: documentId, companyId: activeCompanyId },
         select: {
           type: true,
           invoiceStatus: true,
@@ -3446,7 +3506,11 @@ export class DocumentService {
         );
       }
 
-      await this.manuallyMarkInvoiceAs('PAID_MANUALLY', documentId);
+      await this.manuallyMarkInvoiceAs(
+        'PAID_MANUALLY',
+        documentId,
+        activeCompanyId,
+      );
       await this.superPdpEreportingService.syncCollectedPaymentsForInvoice(
         documentId,
       );
@@ -3481,7 +3545,7 @@ export class DocumentService {
       }
 
       const document = await this.prismaService.document.findUnique({
-        where: { id: documentId },
+        where: { id: documentId, companyId: activeCompanyId },
         select: {
           type: true,
           invoiceStatus: true,
@@ -3518,7 +3582,7 @@ export class DocumentService {
         );
       }
 
-      await this.manuallyMarkInvoiceAs('PENDING', documentId);
+      await this.manuallyMarkInvoiceAs('PENDING', documentId, activeCompanyId);
 
       return {
         success: true,
@@ -3540,11 +3604,12 @@ export class DocumentService {
   private async manuallyMarkInvoiceAs(
     status: $Enums.InvoiceStatus,
     documentId: string,
+    activeCompanyId: string,
   ) {
     try {
       await this.prismaService.$transaction(async (prisma) => {
         const document = await prisma.document.findUnique({
-          where: { id: documentId },
+          where: { id: documentId, companyId: activeCompanyId },
           select: { type: true, invoiceStatus: true },
         });
 
@@ -3565,8 +3630,16 @@ export class DocumentService {
         }
 
         await prisma.document.update({
-          where: { id: documentId },
-          data: { invoiceStatus: status },
+          where: {
+            id: documentId,
+            companyId: activeCompanyId,
+            invoiceStatus:
+              status === 'PAID_MANUALLY' ? 'PENDING' : 'PAID_MANUALLY',
+          },
+          data: {
+            invoiceStatus: status,
+            manualPaidAt: status === 'PAID_MANUALLY' ? new Date() : null,
+          },
         });
       });
     } catch (error: unknown) {

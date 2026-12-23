@@ -23,6 +23,7 @@ export type ProjectStage = {
     invoiceStatus: string;
     deliveryState: string;
     sentAt: string | null;
+    lateTerms?: string | null;
     totalPrice: number;
   };
   payment: null | {

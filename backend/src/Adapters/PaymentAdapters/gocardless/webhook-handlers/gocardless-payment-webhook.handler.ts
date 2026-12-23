@@ -107,7 +107,10 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
           },
         });
         if (contractPayment.stage.invoice) {
-          await tx.document.update({ where: { id: contractPayment.stage.invoice.id }, data: { invoiceStatus } });
+          await tx.document.update({
+            where: { id: contractPayment.stage.invoice.id },
+            data: { invoiceStatus },
+          });
         }
       });
       if (contractPayment.stage.invoice) {
@@ -154,6 +157,7 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
           webhookEvent.action,
           webhookEvent.details.will_attempt_retry === true,
           webhookEvent.created_at,
+          payment.charge_date,
         );
       } else {
         await this.syncUnmappedInstalmentPayment(
@@ -180,6 +184,7 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
       await this.syncKnownPaymentAttemptStatus(
         attempt,
         payment.status as string,
+        payment.charge_date,
       );
       return;
     }
@@ -199,6 +204,7 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
           payByBankPayment.id,
           paymentId,
           payment.status as string,
+          payment.charge_date,
         );
         return;
       }
@@ -266,6 +272,7 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
     eventAction?: string,
     willAttemptRetry = false,
     eventCreatedAt?: string,
+    effectiveDay?: string | null,
   ): Promise<void> {
     const eventAt = eventCreatedAt ? new Date(eventCreatedAt) : null;
     const staleEvent =
@@ -305,6 +312,25 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
         'failed',
         'charged_back',
       ].includes(eventAction ?? '');
+    if (
+      !staleEvent &&
+      mappedStatus === 'SUCCESS' &&
+      instalment.instalmentStatus === 'SUCCESS' &&
+      effectiveDay
+    ) {
+      const effectiveDate = new Date(effectiveDay);
+      await this.prismaService.invoicePaymentInstalment.updateMany({
+        where: {
+          id: instalment.id,
+          instalmentStatus: 'SUCCESS',
+          OR: [
+            { effectiveDate: null },
+            { effectiveDate: { not: effectiveDate } },
+          ],
+        },
+        data: { effectiveDate },
+      });
+    }
     const canUpdateStatus = this.canUpdateStatus(
       instalment.instalmentStatus,
       mappedStatus,
@@ -341,7 +367,10 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
         ...(!staleEvent && eventAt ? { lastProviderEventAt: eventAt } : {}),
         ...(releaseManualRetry ? { manualRetryRequestedAt: null } : {}),
         ...(canUpdateStatus && mappedStatus === 'SUCCESS'
-          ? { paidAt: new Date() }
+          ? {
+              paidAt: new Date(),
+              effectiveDate: effectiveDay ? new Date(effectiveDay) : null,
+            }
           : {}),
         ...(canUpdateStatus &&
         instalment.instalmentStatus === 'SUCCESS' &&
@@ -467,6 +496,7 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
       eventAction,
       willAttemptRetry,
       eventCreatedAt,
+      chargeDate,
     );
   }
 
@@ -482,17 +512,37 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
         | null;
     },
     paymentStatus: string,
+    effectiveDay?: string | null,
   ): Promise<void> {
+    const effectiveDate = mappedDate(paymentStatus, effectiveDay);
     const mappedStatus =
       this.gocardlessStatusMatcherService.matchPaymentAttemptStatus(
         paymentStatus,
       );
+    if (
+      attempt.paymentStatus === 'SUCCESS' &&
+      mappedStatus === 'SUCCESS' &&
+      effectiveDate
+    ) {
+      await this.prismaService.payByBankPaymentAttempt.updateMany({
+        where: {
+          id: attempt.id,
+          paymentStatus: 'SUCCESS',
+          OR: [
+            { effectiveDate: null },
+            { effectiveDate: { not: effectiveDate } },
+          ],
+        },
+        data: { effectiveDate },
+      });
+      return;
+    }
     if (!this.canUpdateStatus(attempt.paymentStatus, mappedStatus)) return;
 
     const updated = await this.prismaService.payByBankPaymentAttempt.updateMany(
       {
         where: { id: attempt.id, paymentStatus: attempt.paymentStatus },
-        data: { paymentStatus: mappedStatus },
+        data: { effectiveDate, paymentStatus: mappedStatus },
       },
     );
     if (updated.count !== 1) return;
@@ -512,7 +562,9 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
     payByBankPaymentId: string,
     paymentId: string,
     paymentStatus: string,
+    effectiveDay?: string | null,
   ): Promise<void> {
+    const effectiveDate = mappedDate(paymentStatus, effectiveDay);
     const mappedStatus =
       this.gocardlessStatusMatcherService.matchPaymentAttemptStatus(
         paymentStatus,
@@ -542,12 +594,14 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
           },
         },
         update: {
+          effectiveDate,
           paymentStatus: mappedStatus,
         },
         create: {
           payByBankPaymentId: payByBankPaymentId,
           providerReference: billingRequestId,
           providerPaymentId: paymentId,
+          effectiveDate,
           paymentStatus: mappedStatus,
         },
       });
@@ -562,4 +616,10 @@ export class GoCardlessPaymentWebhookHandler implements WebhookHandlerInterface 
       );
     }
   }
+}
+
+function mappedDate(status: string, day?: string | null) {
+  return day && ['confirmed', 'paid_out'].includes(status)
+    ? new Date(day)
+    : null;
 }

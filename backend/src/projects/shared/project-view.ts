@@ -27,6 +27,7 @@ export const projectInclude = {
               invoiceStatus: true,
               deliveryState: true,
               sentAt: true,
+              lateTerms: true,
               totalPrice: true,
             },
           },

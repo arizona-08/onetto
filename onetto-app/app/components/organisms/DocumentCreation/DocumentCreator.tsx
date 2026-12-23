@@ -521,6 +521,7 @@ function DocumentCreator({
       </div>
 
       <DocumentPreview
+        lateTerms={document?.lateTerms}
         type={
           (document?.type ?? documentType).toLocaleLowerCase() as
             "estimate" | "invoice"

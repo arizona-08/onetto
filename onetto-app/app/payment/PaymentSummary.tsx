@@ -1,5 +1,6 @@
 "use client";
 
+import PublicFees from "../components/late-payment/PublicFees";
 import { PublicPayment } from "@/app/types";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import { CreditCard, FileText } from "lucide-react";
@@ -89,6 +90,7 @@ export default function PaymentSummary({
               </div>
             </div>
             <InstalmentSchedule instalments={instalments} className="mt-6" />
+            {payment.fees && <PublicFees fees={payment.fees} />}
             {payment.paymentLink ? (
               <a
                 href={document.invoicePaymentMode?.paymentMode === 'INSTALMENTS'

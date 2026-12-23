@@ -17,7 +17,7 @@ export class GoCardlessWebhookVerifier {
     signature: string | string[] | undefined,
   ): GoCardlessWebhookDto {
     const secret = this.configService.get<string>(
-      'GOCARDLESS_WEBHOOK_ENDPOINT_SECRET',
+      'GOCARDLESS_WEBHOOK_SECRET',
     );
     if (!secret) {
       throw new ServiceUnavailableException(

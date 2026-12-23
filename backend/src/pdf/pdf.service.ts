@@ -9,6 +9,7 @@ type InvoicePdfData = {
   documentNumber: string | null;
   createdAt: Date;
   sentAt: Date | null;
+  lateTerms?: string | null;
   paymentDueAt: Date;
   clientName: string;
   clientEmail: string;
@@ -580,10 +581,22 @@ export class PdfService {
           );
       }
 
-      const closingY =
+      let closingY =
         !isInvoice && data.invoicePaymentMode?.paymentMode === 'INSTALMENTS'
           ? bankY + 125
           : bankY + 82;
+      if (data.lateTerms) {
+        if (closingY + 90 > pdf.page.height - 42) {
+          pdf.addPage();
+          closingY = 48;
+        }
+        pdf
+          .fillColor(muted)
+          .font('Helvetica')
+          .fontSize(8)
+          .text(data.lateTerms, 42, closingY, { width: 510 });
+        closingY = pdf.y + 12;
+      }
       pdf
         .fillColor(muted)
         .font('Helvetica')

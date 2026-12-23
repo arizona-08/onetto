@@ -1,5 +1,6 @@
 "use client";
 
+import Fees from "@/app/components/late-payment/Fees";
 import type { Document } from "@/app/types";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import { Check, CircleAlert, Clock3, X } from "lucide-react";
@@ -203,6 +204,7 @@ export default function InvoicePaymentDetails({
           </div>
         )}
       </div>
+      {isEmbedded && document.clientType === "BUSINESS" && document.sentAt && <Fees id={document.id} />}
     </section>
   );
 }

@@ -171,6 +171,7 @@ export class ContractPaymentService {
           companyId: estimate.companyId,
           type: 'INVOICE',
           sourceDocumentId: estimate.id,
+          lateTerms: estimate.lateTerms,
           isFromEstimate: true,
           versionGroupId: randomUUID(),
           invoiceStatus: 'DRAFT',

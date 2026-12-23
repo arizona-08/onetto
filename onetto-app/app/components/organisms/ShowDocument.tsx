@@ -1,4 +1,5 @@
 "use client";
+import Fees from "@/app/components/late-payment/Fees";
 import { Document, DocumentNegociation } from "@/app/types";
 import {
   convertEstimateToInvoice,
@@ -842,6 +843,7 @@ function ShowDocument({ document }: ShowDocumentProps) {
         <DocumentDisplayComponent document={document} />
         <div className="mx-auto w-full max-w-2xl min-w-0 min-[1150px]:mt-6 min-[1150px]:max-w-none">
           <DocumentDetailsSidebar document={document} />
+          {document.type === "INVOICE" && document.clientType === "BUSINESS" && document.sentAt && <Fees key={document.id} id={document.id} />}
         </div>
       </div>
     </div>

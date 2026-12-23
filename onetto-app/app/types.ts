@@ -43,6 +43,9 @@ export type DepositPlanInput = {
 };
 
 export type Document = {
+  lateTerms?: string | null;
+  lateTotal?: number;
+  _count?: { lateEvents: number };
   id: string;
   companyId: string;
   documentNumber: string | null;
@@ -203,6 +206,12 @@ export type DocumentService = {
 };
 
 export type PublicPayment = {
+  fees?: {
+    claimed: number;
+    received: number;
+    outstanding: number;
+    statements: string[][];
+  };
   paymentLink: string | null;
   paymentMessage?: string;
   expiresAt: string;
