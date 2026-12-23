@@ -4,9 +4,12 @@ import { DocumentService } from '../document-management/document.service';
 jest.mock('src/Adapters/PaymentAdapters/payment.service', () => ({
   PaymentService: class {},
 }));
-jest.mock('src/Adapters/PaymentAdapters/gocardless/gocardless-provider.service', () => ({
-  GoCardlessProviderService: class {},
-}));
+jest.mock(
+  'src/Adapters/PaymentAdapters/gocardless/gocardless-provider.service',
+  () => ({
+    GoCardlessProviderService: class {},
+  }),
+);
 jest.mock(
   'src/Adapters/PaymentAdapters/gocardless/gocardless-instalment-retry.service',
   () => ({ GoCardlessInstalmentRetryService: class {} }),
@@ -70,8 +73,10 @@ describe('DocumentService instalment lifecycle', () => {
 
     expect(prisma.invoicePaymentMode.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
+        update: expect.objectContaining({ paymentModeFrequency: 'MONTHLY' }),
         create: expect.objectContaining({
           paymentMode: 'INSTALMENTS',
+          paymentModeFrequency: 'MONTHLY',
           firstDueDate: new Date('2026-11-15T12:00:00.000Z'),
         }),
       }),
@@ -82,7 +87,7 @@ describe('DocumentService instalment lifecycle', () => {
   it('creates the schedule and marks the invoice sent in one transaction', async () => {
     prisma.invoicePaymentMode.findUnique.mockResolvedValue({
       paymentMode: 'INSTALMENTS',
-      paymentModeFrequency: 'WEEKLY',
+      paymentModeFrequency: 'MONTHLY',
       numberOfInstalments: 2,
       firstDueDate: new Date('2026-11-15'),
     });
@@ -99,8 +104,14 @@ describe('DocumentService instalment lifecycle', () => {
         providerReference: 'BR-123',
         invoicePaymentInstalments: {
           create: [
-            expect.objectContaining({ amountInCents: 6000 }),
-            expect.objectContaining({ amountInCents: 6000 }),
+            expect.objectContaining({
+              amountInCents: 6000,
+              dueDate: new Date('2026-11-15T12:00:00Z'),
+            }),
+            expect.objectContaining({
+              amountInCents: 6000,
+              dueDate: new Date('2026-12-15T12:00:00Z'),
+            }),
           ],
         },
       }),

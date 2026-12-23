@@ -414,6 +414,7 @@ export class DocumentService {
       numberOfInstalments: 2 | 3;
       firstDueDate: string;
     },
+    sourceFrequency?: $Enums.PaymentModeFrequency | null,
   ) {
     if (!instalmentsDetails) {
       await prisma.invoicePaymentMode.upsert({
@@ -446,11 +447,7 @@ export class DocumentService {
       );
     }
 
-    // Test mode: weekly instalments can be scheduled without the usual
-    // five-day mandate-authorisation lead time. Restore the
-    // `authorizationDeadline < issueDate` validation when switching back to
-    // monthly instalments.
-
+    const frequency = sourceFrequency ?? 'MONTHLY';
     const totalAmountInCents = Math.round(invoice.totalPrice * 100);
     const amountPerInstalmentInCents = Math.floor(
       totalAmountInCents / instalmentsDetails.numberOfInstalments,
@@ -461,14 +458,14 @@ export class DocumentService {
       create: {
         invoiceId: invoice.id,
         paymentMode: 'INSTALMENTS',
-        paymentModeFrequency: 'WEEKLY',
+        paymentModeFrequency: frequency,
         numberOfInstalments: instalmentsDetails.numberOfInstalments,
         amountPerInstalmentInCents,
         firstDueDate,
       },
       update: {
         paymentMode: 'INSTALMENTS',
-        paymentModeFrequency: 'WEEKLY',
+        paymentModeFrequency: frequency,
         numberOfInstalments: instalmentsDetails.numberOfInstalments,
         amountPerInstalmentInCents,
         firstDueDate,
@@ -667,6 +664,7 @@ export class DocumentService {
                   .slice(0, 10),
               }
             : undefined,
+          estimatePaymentMode?.paymentModeFrequency,
         );
         return created;
       });
@@ -1632,6 +1630,7 @@ export class DocumentService {
                   paymentMode: true,
                   numberOfInstalments: true,
                   firstDueDate: true,
+                  paymentModeFrequency: true,
                 },
               },
               services: {
@@ -2216,12 +2215,17 @@ export class DocumentService {
           );
         }
 
-        await this.syncInvoiceInstalmentPlan(prisma, document, {
-          numberOfInstalments: sourcePaymentMode.numberOfInstalments,
-          firstDueDate: sourcePaymentMode.firstDueDate
-            .toISOString()
-            .slice(0, 10),
-        });
+        await this.syncInvoiceInstalmentPlan(
+          prisma,
+          document,
+          {
+            numberOfInstalments: sourcePaymentMode.numberOfInstalments,
+            firstDueDate: sourcePaymentMode.firstDueDate
+              .toISOString()
+              .slice(0, 10),
+          },
+          sourcePaymentMode.paymentModeFrequency,
+        );
       }
 
       if (sourceDocument.contractPaymentPlan && contractStages) {

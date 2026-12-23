@@ -90,6 +90,7 @@ export type Document = {
     paymentMode: "ONE_TIME" | "INSTALMENTS";
     numberOfInstalments: number | null;
     firstDueDate?: string | null;
+    paymentModeFrequency?: "WEEKLY" | "MONTHLY" | "YEARLY" | null;
   } | null;
   contractPaymentPlan?: {
     id: string;

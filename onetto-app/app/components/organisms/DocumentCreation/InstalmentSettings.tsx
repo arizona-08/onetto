@@ -61,7 +61,7 @@ export default function InstalmentSettings({
       <div className="rounded-ui-control border border-ui-border bg-ui-subtle p-4">
         <h3 className="text-sm font-semibold text-ui-text">Échéancier</h3>
         <p className="mt-1 text-sm text-ui-secondary">
-          Les échéances sont prévues chaque semaine.
+          Les échéances sont prévues chaque mois.
         </p>
         <ul className="mt-3 divide-y divide-ui-border text-sm text-ui-text">
           {instalments.map((instalment) => (

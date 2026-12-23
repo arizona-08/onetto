@@ -283,7 +283,7 @@ export default function NegociationView({
                 <section className="mt-7 rounded-ui-control border border-ui-border bg-ui-primary-soft/40 p-5">
                   <h2 className="text-lg font-semibold text-ui-text">Paiement en plusieurs fois</h2>
                   <p className="mt-2 text-sm leading-6 text-ui-secondary">
-                    Le montant du devis sera réglé en {document.invoicePaymentMode.numberOfInstalments} échéances hebdomadaires
+                    Le montant du devis sera réglé en {document.invoicePaymentMode.numberOfInstalments} échéances {document.invoicePaymentMode.paymentModeFrequency === "WEEKLY" ? "hebdomadaires" : document.invoicePaymentMode.paymentModeFrequency === "YEARLY" ? "annuelles" : "mensuelles"}
                     {document.invoicePaymentMode.firstDueDate
                       ? `, à partir du ${formatDate(document.invoicePaymentMode.firstDueDate)}`
                       : ""}.

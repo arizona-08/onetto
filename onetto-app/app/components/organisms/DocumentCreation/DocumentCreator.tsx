@@ -40,6 +40,13 @@ function addCalendarWeeks(dateValue: string, weeks: number) {
   return toDateInputValue(new Date(year, month - 1, day + weeks * 7));
 }
 
+function addCalendarMonths(dateValue: string, months: number) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const targetMonth = month - 1 + months;
+  const lastDay = new Date(year, targetMonth + 1, 0).getDate();
+  return toDateInputValue(new Date(year, targetMonth, Math.min(day, lastDay)));
+}
+
 function buildInstalmentPreview(
   totalInCents: number,
   count: 2 | 3,
@@ -51,7 +58,7 @@ function buildInstalmentPreview(
   return Array.from({ length: count }, (_, index) => ({
     sequence: index + 1,
     amountInCents: base + (index < remainder ? 1 : 0),
-    dueDate: addCalendarWeeks(firstDueDate, index),
+    dueDate: addCalendarMonths(firstDueDate, index),
   }));
 }
 
@@ -102,7 +109,7 @@ function DocumentCreator({
   const [depositPlan, setDepositPlan] = useState<DepositPlanInput | null>(null);
   const [numberOfInstalments, setNumberOfInstalments] = useState<2 | 3>(2);
   const [firstDueDate, setFirstDueDate] = useState(() =>
-    addCalendarWeeks(toDateInputValue(new Date()), 1),
+    addCalendarMonths(toDateInputValue(new Date()), 1),
   );
   const [canUseInstalments, setCanUseInstalments] = useState(false);
   const [goCardlessReconnectCompanyId, setGoCardlessReconnectCompanyId] =

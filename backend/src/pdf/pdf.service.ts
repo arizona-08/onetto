@@ -26,6 +26,7 @@ type InvoicePdfData = {
     paymentMode: 'ONE_TIME' | 'INSTALMENTS';
     numberOfInstalments: number | null;
     firstDueDate: Date | null;
+    paymentModeFrequency?: 'WEEKLY' | 'MONTHLY' | 'YEARLY' | null;
   } | null;
   services: Array<{
     description: string;
@@ -574,7 +575,7 @@ export class PdfService {
           .fontSize(9)
           .fillColor(muted)
           .text(
-            `Paiement en ${data.invoicePaymentMode.numberOfInstalments} échéances hebdomadaires${data.invoicePaymentMode.firstDueDate ? `, à partir du ${date(data.invoicePaymentMode.firstDueDate)}` : ''}.`,
+            `Paiement en ${data.invoicePaymentMode.numberOfInstalments} échéances ${data.invoicePaymentMode.paymentModeFrequency === 'WEEKLY' ? 'hebdomadaires' : data.invoicePaymentMode.paymentModeFrequency === 'YEARLY' ? 'annuelles' : 'mensuelles'}${data.invoicePaymentMode.firstDueDate ? `, à partir du ${date(data.invoicePaymentMode.firstDueDate)}` : ''}.`,
             42,
             paymentTermsY + 16,
             { width: 510 },
