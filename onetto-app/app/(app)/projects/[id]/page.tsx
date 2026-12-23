@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useToast } from "@/app/components/context/ToastContext";
-import { completeProjectStage, executeProjectStage, getProject, reconcileProjectStage, renameProject, retryProjectStage, type Project, type ProjectStage } from "@/lib/projects/projects";
+import { completeProjectStage, reopenProjectStage, executeProjectStage, getProject, reconcileProjectStage, renameProject, retryProjectStage, type Project, type ProjectStage } from "@/lib/projects/projects";
 import { formatCurrency, formatDate } from "@/shared/utils";
 import ProjectStatusBadge from "../components/ProjectStatusBadge";
 import ProjectOverview from "../components/ProjectOverview";
@@ -81,7 +81,7 @@ export default function ProjectDetailsPage() {
           <p className="text-sm text-ui-secondary">{project.workCompleted ? "Travaux terminés" : "Travaux en cours"} · {formatCurrency(project.collectedInCents / 100)} encaissés</p>
         </div>
         <div className="mt-5 space-y-4">
-          {project.stages.map((stage) => <ProjectMilestoneCard key={stage.id} stage={stage} busy={busy} onComplete={() => void perform(() => completeProjectStage(project.id, stage.id), "Étape marquée comme terminée.")} onExecute={() => setSelectedStage(stage)} onRetry={() => void perform(() => retryProjectStage(stage.id), "Relance du prélèvement demandée.")} onReconcile={() => void perform(() => reconcileProjectStage(stage.id), "Statut du prélèvement actualisé.")} />)}
+          {project.stages.map((stage) => <ProjectMilestoneCard key={stage.id} stage={stage} busy={busy} onComplete={() => void perform(() => completeProjectStage(project.id, stage.id), "Étape marquée comme terminée.")} onReopen={() => void perform(() => reopenProjectStage(project.id, stage.id), "Étape rouverte.")} onExecute={() => setSelectedStage(stage)} onRetry={() => void perform(() => retryProjectStage(stage.id), "Relance du prélèvement demandée.")} onReconcile={() => void perform(() => reconcileProjectStage(stage.id), "Statut du prélèvement actualisé.")} />)}
         </div>
       </section>
       {selectedStage && <ProjectExecutionDialog project={project} stage={selectedStage} busy={busy} onClose={() => setSelectedStage(null)} onConfirm={(acknowledge) => {

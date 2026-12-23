@@ -25,7 +25,7 @@ describe('ensureProjectForAcceptedPlan', () => {
       companyId: 'company-1',
       type: 'ESTIMATE',
       estimateStatus: 'ACCEPTED',
-      documentNumber: 'DEV-1',
+      clientName: '  Marie Dupont  ',
       services: [{ description: 'Rénovation d’une cuisine' }],
     },
   };
@@ -35,9 +35,14 @@ describe('ensureProjectForAcceptedPlan', () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-03-04T23:30:00Z'));
     jest.clearAllMocks();
     tx.contractPaymentPlan.findUnique.mockResolvedValue(plan);
     tx.project.upsert.mockResolvedValue({ id: 'project-1' });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it('creates exactly one project per accepted plan via a unique upsert', async () => {
@@ -49,7 +54,8 @@ describe('ensureProjectForAcceptedPlan', () => {
       create: {
         planId: 'plan-1',
         companyId: 'company-1',
-        title: 'Rénovation d’une cuisine',
+        title: 'Projet pour Marie Dupont du 05/03/2026',
+        createdAt: new Date('2026-03-04T23:30:00Z'),
       },
       update: {},
     });

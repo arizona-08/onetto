@@ -64,6 +64,10 @@ describe('ProjectDetailsService', () => {
 
   it('does not offer the next payment before the previous invoice has been issued', async () => {
     const result = await service.get('project-1', { id: 'owner-1' } as never);
+    expect(result.stages.map((stage) => stage.canReopen)).toEqual([
+      false,
+      true,
+    ]);
     expect(result.stages[0].canIssueAndCharge).toBe(true);
     expect(result.stages[1].canIssueAndCharge).toBe(false);
   });
@@ -97,8 +101,11 @@ describe('ProjectDetailsService', () => {
   });
 
   it('renames a project within the managed company', async () => {
-    await expect(service.rename('project-1', '  Nouvelle cuisine  ', { id: 'owner-1' } as never))
-      .resolves.toEqual({ id: 'project-1', title: 'Nouvelle cuisine' });
+    await expect(
+      service.rename('project-1', '  Nouvelle cuisine  ', {
+        id: 'owner-1',
+      } as never),
+    ).resolves.toEqual({ id: 'project-1', title: 'Nouvelle cuisine' });
     expect(access.activeCompany).toHaveBeenCalledWith({ id: 'owner-1' }, true);
     expect(prisma.project.updateMany).toHaveBeenCalledWith({
       where: { id: 'project-1', companyId: 'company-1' },
@@ -107,12 +114,16 @@ describe('ProjectDetailsService', () => {
   });
 
   it('rejects a blank name and a project outside the active company', async () => {
-    await expect(service.rename('project-1', '   ', { id: 'owner-1' } as never))
-      .rejects.toThrow('Le nom du projet doit contenir entre 1 et 120 caractères.');
+    await expect(
+      service.rename('project-1', '   ', { id: 'owner-1' } as never),
+    ).rejects.toThrow(
+      'Le nom du projet doit contenir entre 1 et 120 caractères.',
+    );
     expect(prisma.project.updateMany).not.toHaveBeenCalled();
 
     prisma.project.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.rename('other-project', 'Cuisine', { id: 'owner-1' } as never))
-      .rejects.toThrow('Projet introuvable.');
+    await expect(
+      service.rename('other-project', 'Cuisine', { id: 'owner-1' } as never),
+    ).rejects.toThrow('Projet introuvable.');
   });
 });

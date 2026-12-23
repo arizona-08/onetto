@@ -16,10 +16,27 @@ export class MilestonesService {
   ) {}
 
   async complete(projectId: string, stageId: string, user: User) {
+    return this.setCompletion(projectId, stageId, user, true);
+  }
+
+  reopen(projectId: string, stageId: string, user: User) {
+    return this.setCompletion(projectId, stageId, user, false);
+  }
+
+  private async setCompletion(
+    projectId: string,
+    stageId: string,
+    user: User,
+    completed: boolean,
+  ) {
     const company = await this.access.activeCompany(user, true);
     return this.prisma.$transaction(async (tx) => {
+      // Sérialiser la réouverture et la validation de deux étapes voisines.
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM "ContractPaymentStage" WHERE id = ${stageId} FOR UPDATE
+        SELECT s.id FROM "ContractPaymentStage" s
+        JOIN "Project" p ON p."planId" = s."planId"
+        WHERE p.id = ${projectId} AND p."companyId" = ${company.id}
+        ORDER BY s.sequence FOR UPDATE OF s
       `;
       if (!locked.length) throw new NotFoundException('Étape introuvable.');
 
@@ -29,6 +46,7 @@ export class MilestonesService {
           plan: { project: { id: projectId, companyId: company.id } },
         },
         include: {
+          payment: { select: { id: true } },
           plan: {
             select: {
               acceptedAt: true,
@@ -48,6 +66,30 @@ export class MilestonesService {
         stage.cancelledAt
       ) {
         throw new ForbiddenException('Ce projet n’est plus actif.');
+      }
+      if (!completed) {
+        if (!stage.completedAt) return { completedAt: null };
+        if (stage.invoiceId || stage.payment)
+          throw new BadRequestException(
+            'Une facture ou un prélèvement est déjà associé à cette étape.',
+          );
+        const later = await tx.contractPaymentStage.findFirst({
+          where: {
+            planId: stage.planId,
+            sequence: { gt: stage.sequence },
+            completedAt: { not: null },
+          },
+          select: { id: true },
+        });
+        if (later)
+          throw new BadRequestException(
+            'Rouvrez d’abord la dernière étape terminée.',
+          );
+        await tx.contractPaymentStage.update({
+          where: { id: stageId },
+          data: { completedAt: null, completedByUserId: null },
+        });
+        return { completedAt: null };
       }
       if (stage.completedAt)
         return { completedAt: stage.completedAt, alreadyCompleted: true };

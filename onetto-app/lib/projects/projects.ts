@@ -14,6 +14,7 @@ export type ProjectStage = {
   cancelledAt: string | null;
   earlierUnpaidInCents?: number;
   canComplete?: boolean;
+  canReopen?: boolean;
   canIssueAndCharge?: boolean;
   canRetry?: boolean;
   canReconcile?: boolean;
@@ -79,6 +80,10 @@ export function renameProject(id: string, title: string) {
     method: "PATCH",
     body: JSON.stringify({ title }),
   });
+}
+
+export function reopenProjectStage(projectId: string, stageId: string) {
+  return apiClient<{ completedAt: null }>(`api/projects/${encodeURIComponent(projectId)}/stages/${encodeURIComponent(stageId)}/reopen`, { method: "POST" });
 }
 
 export function completeProjectStage(projectId: string, stageId: string) {

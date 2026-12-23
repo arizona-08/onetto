@@ -27,8 +27,7 @@ export async function ensureProjectForAcceptedPlan(
           companyId: true,
           type: true,
           estimateStatus: true,
-          documentNumber: true,
-          services: { select: { description: true }, take: 1 },
+          clientName: true,
         },
       },
     },
@@ -54,13 +53,18 @@ export async function ensureProjectForAcceptedPlan(
     throw new BadRequestException('Ce devis ne peut pas créer de projet.');
   }
 
-  const title =
-    plan.estimate.services[0]?.description?.trim() ||
-    `Projet du devis ${plan.estimate.documentNumber ?? ''}`.trim();
+  const createdAt = new Date();
+  const day = createdAt.toLocaleDateString('fr-FR', {
+    timeZone: 'Europe/Paris',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const title = `Projet pour ${plan.estimate.clientName.trim()} du ${day}`;
 
   return tx.project.upsert({
     where: { planId },
-    create: { planId, companyId: plan.estimate.companyId, title },
+    create: { planId, companyId: plan.estimate.companyId, title, createdAt },
     update: {},
   });
 }

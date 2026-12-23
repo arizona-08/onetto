@@ -113,19 +113,13 @@ body {
   opacity: 0.7;
 }
 
-.document-editor input.quick-line-input:not([type="radio"]):not([type="checkbox"]) {
-  min-height: 30px;
-  border: 1px solid var(--onetto-border);
-  border-radius: 8px;
-  background: var(--onetto-surface);
-  padding: 4px 6px;
-  color: var(--onetto-text);
-  font-size: 14px;
-  box-shadow: var(--onetto-shadow-card);
+input.quick-line-input {
   appearance: textfield;
+  padding-inline: 2px;
+  outline: none;
 }
 
-.document-editor input:not([type="radio"]):not([type="checkbox"]):focus,
+.document-editor input:not([type="radio"]):not([type="checkbox"]):not(.quick-line-input):focus,
 .document-editor select:focus,
 .document-editor textarea:focus {
   border-color: var(--onetto-primary);
@@ -133,8 +127,8 @@ body {
   outline: none;
 }
 
-.document-editor input.quick-line-input::-webkit-inner-spin-button,
-.document-editor input.quick-line-input::-webkit-outer-spin-button {
+input.quick-line-input::-webkit-inner-spin-button,
+input.quick-line-input::-webkit-outer-spin-button {
   appearance: none;
 }
 

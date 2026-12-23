@@ -1,5 +1,5 @@
 import { DocumentDates, ServiceLineItem } from "@/app/types";
-import { Edit, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Edit, Plus, Trash2 } from "lucide-react";
 import React from "react";
 import AddLineItemModal from "./AddLineItemModal";
 import { formatCurrency } from "@/shared/utils";
@@ -67,18 +67,6 @@ function ServiceLineItems({
     onLineItemsChange(newLineItems);
   }
 
-  function updateLineItem(
-    index: number,
-    field: "quantity" | "unitPrice" | "taxRate",
-    value: string,
-  ) {
-    const numericValue = Number(value);
-    if (!Number.isFinite(numericValue) || numericValue < 0) return;
-    onLineItemsChange(lineItems.map((item, itemIndex) =>
-      itemIndex === index ? { ...item, [field]: numericValue } : item,
-    ));
-  }
-
   function renderQuickInput(
     lineItem: ServiceLineItem,
     index: number,
@@ -90,21 +78,63 @@ function ServiceLineItems({
       unitPrice: `Prix unitaire hors taxe de la ligne ${index + 1} en euros`,
       taxRate: `TVA de la ligne ${index + 1} en pourcentage`,
     };
-    const widths = { quantity: "w-11", unitPrice: "w-16", taxRate: "w-11" };
+    const widths = { quantity: "w-16", unitPrice: "w-[5.75rem]", taxRate: "w-[4.5rem]" };
+    const min = field === "quantity" ? 1 : 0;
+    const max = field === "taxRate" ? 100 : Infinity;
+    const value = lineItem[field];
+
+    function update(next: number) {
+      if (disabled || !Number.isFinite(next) || next < min || next > max) return;
+      if (field === "quantity" && !Number.isInteger(next)) return;
+      onLineItemsChange(lineItems.map((item, i) =>
+        i === index ? { ...item, [field]: next } : item,
+      ));
+    }
+
+    function adjust(delta: number) {
+      const next = (Math.round(value * 100) + delta * 100) / 100;
+      update(Math.min(max, Math.max(min, next)));
+    }
 
     return (
-      <input
-        type="number"
-        inputMode={field === "quantity" ? "numeric" : "decimal"}
-        min={field === "quantity" ? 1 : 0}
-        max={field === "taxRate" ? 100 : undefined}
-        step={field === "quantity" ? 1 : "0.01"}
-        value={lineItem[field]}
-        disabled={disabled}
-        onChange={(event) => updateLineItem(index, field, event.target.value)}
-        aria-label={labels[field]}
-        className={`quick-line-input ${fullWidth ? "h-9 w-full" : widths[field]} rounded-ui-control border border-ui-control bg-ui-surface text-center text-sm text-ui-text focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-50`}
-      />
+      <span className={`inline-flex shrink-0 items-center gap-1 align-middle ${fullWidth ? "h-12 w-full" : widths[field]}`}>
+        <span className="grid w-6 shrink-0 grid-rows-2 self-stretch">
+          {[1, -1].map((delta) => {
+            const Icon = delta > 0 ? ChevronUp : ChevronDown;
+            return (
+              <button
+                key={delta}
+                type="button"
+                disabled={disabled || (delta > 0 ? value >= max : value <= min)}
+                aria-label={`${delta > 0 ? "Augmenter" : "Diminuer"} · ${labels[field]}`}
+                onClick={() => adjust(delta)}
+                className="grid min-h-5 place-items-center rounded-md text-ui-primary hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ui-primary disabled:text-ui-secondary disabled:opacity-35 disabled:hover:bg-transparent"
+              >
+                <Icon size={15} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </span>
+        <input
+          type="number"
+          inputMode={field === "quantity" ? "numeric" : "decimal"}
+          min={min}
+          max={field === "taxRate" ? max : undefined}
+          step={field === "quantity" ? 1 : "0.01"}
+          value={value}
+          disabled={disabled}
+          onChange={(event) => update(event.target.valueAsNumber)}
+          onKeyDown={(event) => {
+            if (event.key === "-") event.preventDefault();
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+              event.preventDefault();
+              adjust(event.key === "ArrowUp" ? 1 : -1);
+            }
+          }}
+          aria-label={labels[field]}
+          className="quick-line-input h-8 min-w-0 flex-1 rounded-lg border border-ui-control bg-ui-surface text-center shadow-ui-card focus:border-ui-primary focus:ring-2 focus:ring-ui-primary/15 max-md:h-11 text-sm text-ui-text disabled:opacity-50"
+        />
+      </span>
     );
   }
 
@@ -161,12 +191,12 @@ function ServiceLineItems({
           </header>
 
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[680px] table-fixed border-collapse text-left text-xs text-ui-text">
+            <table className="w-full min-w-[752px] table-fixed border-collapse text-left text-xs text-ui-text">
               <colgroup>
-                <col className="w-[25%]" />
-                <col className="w-[10%]" />
-                <col className="w-[18%]" />
-                <col className="w-[10%]" />
+                <col className="w-[20%]" />
+                <col className="w-[11%]" />
+                <col className="w-[19%]" />
+                <col className="w-[13%]" />
                 <col className="w-[13%]" />
                 <col className="w-[13%]" />
                 <col className="w-[11%]" />
@@ -218,19 +248,19 @@ function ServiceLineItems({
                     <h3 className="min-w-0 break-words text-sm font-semibold text-ui-text">{lineItem.description}</h3>
                     {renderActions(lineItem, index)}
                   </div>
-                  <div className="mt-3 grid grid-cols-[3.5rem_minmax(0,1fr)_3.75rem] gap-2 sm:max-w-sm">
-                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                  <div className="mt-3 grid grid-cols-[4rem_minmax(0,1fr)_4.5rem] max-[380px]:grid-cols-2 gap-2 sm:max-w-sm">
+                    <div className="min-w-0 text-[11px] font-medium text-ui-secondary">
                       Qté
                       <span className="mt-1 block">{renderQuickInput(lineItem, index, "quantity", true)}</span>
-                    </label>
-                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                    </div>
+                    <div className="min-w-0 text-[11px] font-medium text-ui-secondary max-[380px]:order-last max-[380px]:col-span-2">
                       <span className="block truncate" title={`Prix HT / ${lineItem.unit || "unité"}`}>Prix HT / {lineItem.unit || "unité"}</span>
                       <span className="mt-1 block">{renderQuickInput(lineItem, index, "unitPrice", true)}</span>
-                    </label>
-                    <label className="min-w-0 text-[11px] font-medium text-ui-secondary">
+                    </div>
+                    <div className="min-w-0 text-[11px] font-medium text-ui-secondary">
                       TVA %
                       <span className="mt-1 block">{renderQuickInput(lineItem, index, "taxRate", true)}</span>
-                    </label>
+                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
                     <span className="text-ui-secondary">Total HT <strong className="ml-1 font-medium text-ui-text">{formatCurrency(totalHT)}</strong></span>

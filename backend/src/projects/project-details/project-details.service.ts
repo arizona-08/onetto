@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { User } from 'src/types/extended-request.types';
 import { ProjectAccessService } from '../shared/project-access.service';
@@ -15,7 +19,9 @@ export class ProjectDetailsService {
     const company = await this.access.activeCompany(user, true);
     const trimmedTitle = title?.trim();
     if (!trimmedTitle || trimmedTitle.length > 120) {
-      throw new BadRequestException('Le nom du projet doit contenir entre 1 et 120 caractères.');
+      throw new BadRequestException(
+        'Le nom du projet doit contenir entre 1 et 120 caractères.',
+      );
     }
 
     const updated = await this.prisma.project.updateMany({
@@ -59,6 +65,15 @@ export class ProjectDetailsService {
             !stage.completedAt &&
             !stage.cancelledAt &&
             earlierStages.every((previous) => previous.completedAt),
+          canReopen:
+            company.canManage &&
+            company.status === 'ACTIVE' &&
+            view.status === 'ACTIVE' &&
+            Boolean(stage.completedAt) &&
+            !stage.cancelledAt &&
+            !stage.invoice &&
+            !stage.payment &&
+            !view.stages.slice(index + 1).some((next) => next.completedAt),
           canIssueAndCharge:
             company.canManage &&
             company.status === 'ACTIVE' &&

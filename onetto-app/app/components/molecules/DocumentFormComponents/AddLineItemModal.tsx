@@ -2,7 +2,7 @@
 
 import { Service, ServiceLineItem } from "@/app/types";
 import { getActiveCompanyServices } from "@/lib/companies/catalog";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
 import { calculateDiscountedUnitPrice } from "./line-item-discount";
@@ -133,6 +133,77 @@ function AddLineItemDialog({
     }));
   }
 
+  function renderNumberField(
+    name: "quantity" | "unitPrice" | "taxRate" | "discountPercent",
+    id: string,
+    label: string,
+  ) {
+    const isDiscount = name === "discountPercent";
+    const value = isDiscount ? discountValue : lineItemDetails[name];
+    const min = name === "quantity" ? 1 : 0;
+    const max = name === "taxRate" || isDiscount ? 100 : undefined;
+
+    function adjust(delta: number) {
+      const current = Number(value);
+      const next = name === "quantity"
+        ? Math.trunc(current) + delta
+        : (Math.round(current * 100) + delta * 100) / 100;
+      const bounded = Math.max(min, Math.min(max ?? Infinity, next));
+      if (isDiscount) setDiscountValue(bounded);
+      else setLineItemDetails((previous) => ({ ...previous, [name]: bounded }));
+    }
+
+    return (
+      <div>
+        <label htmlFor={id} className={labelClass}>{label}</label>
+        <div className="relative">
+          <input
+            id={id}
+            type="number"
+            name={name}
+            inputMode={name === "quantity" ? "numeric" : "decimal"}
+            min={min}
+            max={max}
+            step={name === "quantity" ? 1 : 0.01}
+            required={!isDiscount}
+            value={value}
+            aria-invalid={isDiscount && lineItemDetails.unitPrice !== "" && !discountIsValid}
+            onChange={(event) => {
+              if (!isDiscount) return handleChange(event);
+              const percent = Number(event.target.value);
+              if (percent >= 0 && percent <= 100) setDiscountValue(percent);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "-") event.preventDefault();
+              if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                adjust(event.key === "ArrowUp" ? 1 : -1);
+              }
+            }}
+            className={`${fieldClass} pr-12 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+          />
+          <div className="absolute inset-y-px right-1 grid w-9 grid-rows-2">
+            {[1, -1].map((delta) => {
+              const Icon = delta > 0 ? ChevronUp : ChevronDown;
+              return (
+                <button
+                  key={delta}
+                  type="button"
+                  aria-label={`${delta > 0 ? "Augmenter" : "Diminuer"} · ${label}`}
+                  disabled={delta > 0 ? max !== undefined && Number(value) >= max : Number(value) <= min}
+                  onClick={() => adjust(delta)}
+                  className="grid place-items-center rounded-md text-ui-primary hover:bg-ui-primary-soft focus-visible:outline-2 focus-visible:outline-ui-primary disabled:opacity-35 disabled:hover:bg-transparent"
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!lineItemIsValid || discountedUnitPrice === null) return;
@@ -212,22 +283,13 @@ function AddLineItemDialog({
           </fieldset>
 
           <div className="grid gap-4 rounded-ui-control bg-ui-primary-soft/40 p-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="line-quantity" className={labelClass}>Quantité</label>
-              <input id="line-quantity" type="number" name="quantity" min={1} step={1} required value={lineItemDetails.quantity} onChange={handleChange} className={fieldClass} />
-            </div>
-            <div>
-              <label htmlFor="line-unit-price" className={labelClass}>Prix unitaire (€)</label>
-              <input id="line-unit-price" type="number" name="unitPrice" min={0} step="0.01" required value={lineItemDetails.unitPrice} onChange={handleChange} className={fieldClass} />
-            </div>
+            {renderNumberField("quantity", "line-quantity", "Quantité")}
+            {renderNumberField("unitPrice", "line-unit-price", "Prix unitaire (€)")}
             <div>
               <label htmlFor="line-unit" className={labelClass}>Unité</label>
               <input id="line-unit" type="text" name="unit" required value={lineItemDetails.unit} onChange={handleChange} placeholder="heure, m², pièce…" className={fieldClass} />
             </div>
-            <div>
-              <label htmlFor="line-tax-rate" className={labelClass}>TVA (%)</label>
-              <input id="line-tax-rate" type="number" name="taxRate" min={0} max={100} step="0.01" required value={lineItemDetails.taxRate} onChange={handleChange} className={fieldClass} />
-            </div>
+            {renderNumberField("taxRate", "line-tax-rate", "TVA (%)")}
           </div>
 
           <fieldset className="rounded-ui-control border border-ui-border bg-ui-subtle p-4">
@@ -240,10 +302,14 @@ function AddLineItemDialog({
                   <option value="AMOUNT">€ par unité</option>
                 </select>
               </div>
-              <div>
-                <label htmlFor="line-discount-value" className={labelClass}>Montant {discountType === "PERCENT" ? "(%)" : "(€)"}</label>
-                <input id="line-discount-value" type="number" min={0} max={discountType === "PERCENT" ? 100 : lineItemDetails.unitPrice || 0} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Number(event.target.value))} aria-invalid={lineItemDetails.unitPrice !== "" && !discountIsValid} className={fieldClass} />
-              </div>
+              {discountType === "PERCENT" ? (
+                renderNumberField("discountPercent", "line-discount-value", "Montant (%)")
+              ) : (
+                <div>
+                  <label htmlFor="line-discount-value" className={labelClass}>Montant (€)</label>
+                  <input id="line-discount-value" type="number" min={0} max={lineItemDetails.unitPrice || 0} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Number(event.target.value))} aria-invalid={lineItemDetails.unitPrice !== "" && !discountIsValid} className={fieldClass} />
+                </div>
+              )}
             </div>
             {lineItemDetails.unitPrice !== "" && !discountIsValid && <p role="alert" className="mt-2 text-xs text-ui-danger">La remise ne peut pas dépasser le prix unitaire.</p>}
             <p className="mt-3 text-xs leading-5 text-ui-secondary">

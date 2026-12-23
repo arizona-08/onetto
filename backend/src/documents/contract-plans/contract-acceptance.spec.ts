@@ -15,7 +15,13 @@ describe('finalizePendingContractAcceptance', () => {
   };
   const notifications = { notifyCompany: jest.fn() };
 
+  const now = new Date('2026-03-05T12:00:00Z');
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(now);
     jest.clearAllMocks();
     tx.$queryRaw.mockResolvedValue([{ id: 'negotiation-1' }]);
     tx.contractPaymentPlan.findUnique.mockResolvedValue({
@@ -83,7 +89,7 @@ describe('finalizePendingContractAcceptance', () => {
           type: 'ESTIMATE',
           estimateStatus: 'ACCEPTED',
           documentNumber: 'DEV-1',
-          services: [{ description: 'Rénovation' }],
+          clientName: 'Marie Dupont',
         },
       });
     await expect(
@@ -95,7 +101,7 @@ describe('finalizePendingContractAcceptance', () => {
     ).resolves.toBe(true);
     expect(tx.contractPaymentPlan.updateMany).toHaveBeenCalledWith({
       where: { id: 'plan-1', acceptedAt: null, cancelledAt: null },
-      data: { acceptedAt: expect.any(Date) },
+      data: { acceptedAt: now },
     });
     expect(tx.document.updateMany).toHaveBeenCalledWith({
       where: { id: 'estimate-1', estimateStatus: 'SENT' },
@@ -108,7 +114,12 @@ describe('finalizePendingContractAcceptance', () => {
     expect(notifications.notifyCompany).toHaveBeenCalledTimes(1);
     expect(tx.project.upsert).toHaveBeenCalledWith({
       where: { planId: 'plan-1' },
-      create: { planId: 'plan-1', companyId: 'company-1', title: 'Rénovation' },
+      create: {
+        planId: 'plan-1',
+        companyId: 'company-1',
+        title: 'Projet pour Marie Dupont du 05/03/2026',
+        createdAt: now,
+      },
       update: {},
     });
   });

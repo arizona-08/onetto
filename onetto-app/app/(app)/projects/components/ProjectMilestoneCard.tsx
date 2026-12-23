@@ -18,10 +18,11 @@ const paymentLabels: Record<string, string> = {
   CANCELLED: "Prélèvement annulé",
 };
 
-export default function ProjectMilestoneCard({ stage, busy, onComplete, onExecute, onRetry, onReconcile }: {
+export default function ProjectMilestoneCard({ stage, busy, onComplete, onReopen, onExecute, onRetry, onReconcile }: {
   stage: ProjectStage;
   busy: boolean;
   onComplete: () => void;
+  onReopen: () => void;
   onExecute: () => void;
   onRetry: () => void;
   onReconcile: () => void;
@@ -61,6 +62,11 @@ export default function ProjectMilestoneCard({ stage, busy, onComplete, onExecut
         {stage.earlierUnpaidInCents ? <p className="rounded-lg bg-amber-50 p-3 text-amber-900">Acompte précédent non encaissé : {formatCurrency(stage.earlierUnpaidInCents / 100)}</p> : null}
         <div className="flex flex-wrap gap-2">
           {stage.canComplete && <button type="button" disabled={busy} onClick={onComplete} className="min-h-10 rounded-ui-control border border-ui-border px-4 font-semibold text-ui-text disabled:opacity-50">Marquer comme terminée</button>}
+          {stage.canReopen && (
+            <button type="button" disabled={busy} onClick={onReopen} className="min-h-10 rounded-ui-control border border-ui-border px-4 font-semibold text-ui-text hover:bg-ui-subtle disabled:opacity-50">
+              Rouvrir l’étape
+            </button>
+          )}
           {stage.canIssueAndCharge && <button type="button" disabled={busy} onClick={onExecute} className="min-h-10 rounded-ui-control bg-ui-primary px-4 font-semibold text-white disabled:opacity-50">{stage.invoice ? "Reprendre le prélèvement" : "Facturer et déclencher le paiement"}</button>}
           {stage.canRetry && <button type="button" disabled={busy} onClick={onRetry} className="min-h-10 rounded-ui-control border border-ui-border px-4 font-semibold text-ui-primary disabled:opacity-50">Réessayer le prélèvement</button>}
           {stage.canReconcile && <button type="button" disabled={busy} onClick={onReconcile} className="min-h-10 rounded-ui-control border border-ui-border px-4 font-semibold text-ui-primary disabled:opacity-50">Actualiser le statut</button>}

@@ -29,6 +29,7 @@ describe('MilestonesService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    tx.contractPaymentStage.findFirst.mockReset();
     access.activeCompany.mockResolvedValue({
       id: 'company-1',
       status: 'ACTIVE',
@@ -84,5 +85,55 @@ describe('MilestonesService', () => {
       alreadyCompleted: true,
     });
     expect(tx.contractPaymentStage.update).not.toHaveBeenCalled();
+  });
+
+  describe('reopen', () => {
+    const finished = { ...stage, completedAt: new Date() };
+    const reopen = () => service.reopen('project-1', 'stage-2', user);
+
+    it('clears only the completion date and author', async () => {
+      tx.contractPaymentStage.findFirst
+        .mockReset()
+        .mockResolvedValueOnce(finished)
+        .mockResolvedValueOnce(null);
+      await expect(reopen()).resolves.toEqual({ completedAt: null });
+      expect(access.activeCompany).toHaveBeenCalledWith(user, true);
+      expect(tx.contractPaymentStage.update).toHaveBeenCalledWith({
+        where: { id: stage.id },
+        data: { completedAt: null, completedByUserId: null },
+      });
+    });
+
+    it('ignores repeated requests', async () => {
+      await expect(reopen()).resolves.toEqual({ completedAt: null });
+      expect(tx.contractPaymentStage.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { invoiceId: 'invoice' },
+      { payment: { id: 'payment' } },
+      { cancelledAt: new Date() },
+    ])('protects stages with %j', async (patch) => {
+      tx.contractPaymentStage.findFirst
+        .mockReset()
+        .mockResolvedValueOnce({ ...finished, ...patch });
+      await expect(reopen()).rejects.toThrow();
+      expect(tx.contractPaymentStage.update).not.toHaveBeenCalled();
+    });
+
+    it('requires reopening later completed stages first', async () => {
+      tx.contractPaymentStage.findFirst
+        .mockReset()
+        .mockResolvedValueOnce(finished)
+        .mockResolvedValueOnce({ id: 'stage-3' });
+      await expect(reopen()).rejects.toThrow('dernière étape');
+      expect(tx.contractPaymentStage.update).not.toHaveBeenCalled();
+    });
+
+    it('denies users without management access', async () => {
+      access.activeCompany.mockRejectedValueOnce(new Error('forbidden'));
+      await expect(reopen()).rejects.toThrow('forbidden');
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
   });
 });

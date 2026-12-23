@@ -24,4 +24,14 @@ export class MilestonesController {
     if (!request.user) throw new UnauthorizedException('Non authentifié.');
     return this.milestones.complete(projectId, stageId, request.user);
   }
+
+  @Post(':stageId/reopen')
+  reopen(
+    @Param('projectId') projectId: string,
+    @Param('stageId') stageId: string,
+    @Req() request: ExtendedRequest,
+  ) {
+    if (!request.user) throw new UnauthorizedException('Non authentifié.');
+    return this.milestones.reopen(projectId, stageId, request.user);
+  }
 }
